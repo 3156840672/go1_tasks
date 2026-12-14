@@ -8,6 +8,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # These tests run physics without rendering. Avoid mjlab's Linux EGL default.
+      MUJOCO_GL: "disable"
     steps:
       - uses: actions/checkout@v4
 
