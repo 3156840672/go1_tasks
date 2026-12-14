@@ -11,7 +11,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-MoB` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_mob_env_cfg`（在 Go1 MoB 配置上套用 Go2 机器人） |
+| 环境配置 | `src/go2_tasks/env_cfgs/base.py::unitree_go2_mob_env_cfg`（在 Go1 MoB 配置上套用 Go2 机器人） |
 | Runner | `MobOnPolicyRunner`（`mjlab.tasks.velocity.rl`，PPO） |
 | 检查点目录 | `logs/rsl_rl/go2_mob/<run>/`（仓库里没有该目录） |
 

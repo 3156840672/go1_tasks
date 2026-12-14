@@ -10,7 +10,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go1-Velocity-AMP`（没有历史 ID，注册表里只有这一个名字） |
-| 环境配置 | `src/go1_tasks/env_cfgs.py::unitree_go1_amp_env_cfg`（由 MoB 配置派生，只改观测/指令/奖励） |
+| 环境配置 | `src/go1_tasks/env_cfgs/amp.py::unitree_go1_amp_env_cfg`（由 MoB 配置派生，只改观测/指令/奖励） |
 | Runner | `VelocityOnPolicyRunner`，算法为 `go1_tasks.amp.AmpPPO`（PPO + 判别器） |
 | 检查点目录 | `logs/rsl_rl/go1_amp/<run>/`（`experiment_name=go1_amp`） |
 

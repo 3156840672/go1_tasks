@@ -35,6 +35,35 @@ RMA（Rapid Motor Adaptation）分两阶段：先训练一个能看到特权物�
 
 ## 训练
 
+### 快速检查
+
+首次运行前先确认命令已安装：
+
+```bash
+uv sync --locked
+uv run go1-train-rma --help
+```
+
+可以用单环境、单次迭代检查完整训练链路。以下命令仅用于确认程序能运行，
+生成的 checkpoint 没有实际控制效果：
+
+```bash
+uv run go1-train-rma teacher \
+  --num-envs 1 \
+  --iterations 1 \
+  --steps 2 \
+  --output /tmp/go1-rma-smoke
+
+uv run go1-train-rma adaptation \
+  --checkpoint /tmp/go1-rma-smoke/model_0.pt \
+  --num-envs 1 \
+  --iterations 1 \
+  --steps 2 \
+  --output /tmp/go1-rma-smoke/adaptation
+```
+
+### 完整训练
+
 ```bash
 # 阶段一：教师（输出目录默认 logs/rsl_rl/go1_rma/<timestamp>）
 uv run go1-train-rma teacher --num-envs 128 --iterations 10000 --steps 32
@@ -58,6 +87,20 @@ uv run go1-train-rma adaptation \
 现有目录 `logs/rsl_rl/go1_rma/2026-10-28_13-38-32` 里有 `model_0/50/100/9950/9999.pt`
 和 `adaptation/adapter_1000.pt`。
 
+### 参数速查
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `stage` | 必填 | `teacher` 或 `adaptation` |
+| `--num-envs` | `128` | 并行仿真环境数量 |
+| `--iterations` | teacher `10000`；adaptation `1000` | 训练迭代次数 |
+| `--steps` | `32` | 每次迭代、每个环境采集的控制步数 |
+| `--checkpoint` | 无 | adaptation 使用的 teacher checkpoint |
+| `--output` | 自动生成 | 覆盖 checkpoint 输出目录 |
+| `--device` | 自动选择 | 例如 `cuda:0`、`cuda:1` 或 `cpu` |
+
+显存不足时可先减小 `--num-envs`。程序优先使用 `cuda:0`，没有 CUDA 时使用 CPU。
+
 ## 评估
 
 没有 `go1-play`/`go1-eval-*` 入口（任务未注册），仓库也没有单独的 teacher/adapter 评估
@@ -72,6 +115,20 @@ uv run go1-train-rma adaptation \
 导出，也不打印跟踪误差。
 
 ## sim2sim
+
+先进行无窗口测试：
+
+```bash
+uv run python sim2sim/go1_sim.py \
+  --teacher logs/rsl_rl/go1_rma/YOUR_RUN/model_9999.pt \
+  --adapter logs/rsl_rl/go1_rma/YOUR_RUN/adaptation/adapter_1000.pt \
+  --terrain rough \
+  --headless \
+  --steps 2000 \
+  --command 0.3 0 0
+```
+
+交互查看时去掉 `--headless` 和 `--steps`。以下示例使用本地训练目录。
 
 ```bash
 uv run python sim2sim/go1_sim.py \
@@ -88,12 +145,12 @@ uv run python sim2sim/go1_sim.py \
 换目录会导致加载失败。
 
 `go2_rough` 第 6 级 `open_stairs` 上的压力测试实测 `vx +0.402`（指令 0.5，400 步后半段
-均值，见 [`sim2sim/README.md`](../../sim2sim/README.md)）。
+均值）。
 
 ## 已知限制
 
 - 未注册任务：没有 `go1-play`，也没有 `go1-eval-*`；所有评估只能靠 sim2sim 或训练日志。
-  [`docs/tasks/README.md`](README.md) 的索引把 RMA 写成"用 Flat 两阶段"，实际 `rma_cfg.py`
+  `rma_cfg.py`
   派生自 **rough**（actor 去掉 187 维高度扫描后剩 48 维，critic 仍是 rough 的 259 维再拼
   18 维特权量）。
 - 18 维特权量全部从仿真 model 字段直接读取（质量增量、COM、`actuator_gainprm`、
@@ -107,7 +164,7 @@ uv run python sim2sim/go1_sim.py \
 ## 参考
 
 - [`docs/rma.md`](../rma.md)（两阶段流程、特权量定义、与论文的差异）
-- [`sim2sim/README.md`](../../sim2sim/README.md)（`--teacher/--adapter` 的观测与历史约定）
+- [`sim2sim/README.md`](../../sim2sim/README.md)（`--teacher/--adapter` 的运行命令与地形参数）
 - 论文：Kumar, Fu, Pathak, Malik, *RMA: Rapid Motor Adaptation for Legged Robots*,
   RSS 2021 — <https://www.roboticsproceedings.org/rss17/p011.html>
 - [相邻任务：Go1 CTS](go1_cts.md)、[Go1 崎岖地形](go1_rough.md)

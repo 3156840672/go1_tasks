@@ -35,7 +35,11 @@ class HeadlessResult:
   mean: tuple[float, float, float] | None
 
   def format(self, command: Sequence[float]) -> str:
-    message = f"Completed {self.steps} steps; height={self.height:.3f} m"
+    targets = (
+      f"cmd vx/vy/wz="
+      f"{command[0]:+.3f}/{command[1]:+.3f}/{command[2]:+.3f}"
+    )
+    message = f"Completed {self.steps} steps; height={self.height:.3f} m; {targets}"
     if self.mean is None:
       return message
     errors = [abs(mean - target) for mean, target in zip(self.mean, command)]
@@ -133,6 +137,18 @@ def add_view_args(parser: argparse.ArgumentParser, *, camera: str = "free") -> N
     "--joystick",
     default="/dev/input/js0",
     help="Linux joystick device; empty disables",
+  )
+  parser.add_argument(
+    "--joystick-reset-button",
+    type=int,
+    default=None,
+    metavar="N",
+    help="raw Linux button number for reset (overrides automatic X mapping)",
+  )
+  parser.add_argument(
+    "--joystick-debug",
+    action="store_true",
+    help="print raw button numbers when pressed",
   )
 
 

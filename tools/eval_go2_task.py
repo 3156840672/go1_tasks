@@ -1,4 +1,4 @@
-"""Headless evaluation of a Go2 velocity checkpoint in its own task env.
+"""Headless evaluation of a registered velocity checkpoint in its own task env.
 
 Unlike ``sim2sim/go2_sim.py`` this uses the training environment (same MJCF,
 terrain generator, observation pipeline and command distribution), so it
@@ -14,7 +14,7 @@ from dataclasses import asdict
 import torch
 
 from mjlab.envs import ManagerBasedRlEnv
-from mjlab.rl import RslRlVecEnvWrapper
+from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls
 
 
@@ -41,6 +41,16 @@ def main() -> None:
   parser.add_argument("--checkpoint", required=True)
   parser.add_argument("--num-envs", type=int, default=32)
   parser.add_argument("--steps", type=int, default=300)
+  parser.add_argument("--warmup-steps", type=int, default=0)
+  disturbances = parser.add_mutually_exclusive_group()
+  disturbances.add_argument(
+    "--no-disturbances", action="store_true",
+    help="Disable pushes and external wrenches and start with zero base velocity.",
+  )
+  disturbances.add_argument(
+    "--with-disturbances", action="store_true",
+    help="Enable the training pushes and external wrenches during evaluation.",
+  )
   parser.add_argument("--device", default="cuda:0")
   parser.add_argument("--seed", type=int, default=None, help="Fix terrain and reset sampling.")
   parser.add_argument(
@@ -58,9 +68,31 @@ def main() -> None:
     help="Pin every env to this terrain level (disables the terrain curriculum).",
   )
   args = parser.parse_args()
+  if args.warmup_steps < 0 or args.steps <= 0:
+    parser.error("--warmup-steps must be nonnegative and --steps must be positive")
 
   env_cfg = load_env_cfg(args.task, play=True)
   env_cfg.scene.num_envs = args.num_envs
+  is_as2w_rough = args.task.startswith("Mjlab-Velocity-Rough-Unitree-As2W")
+  if is_as2w_rough:
+    for sensor in env_cfg.scene.sensors:
+      if sensor.name == "wheel_ground" and "found" not in sensor.fields:
+        sensor.fields = (*sensor.fields, "found")
+  if args.with_disturbances:
+    training_events = load_env_cfg(args.task).events
+    if is_as2w_rough and not {"push_robot", "base_wrench"}.intersection(training_events):
+      # Ordinary Rough disables both disturbances during training.
+      # Keep this explicit stress-test switch restoring the reference forces.
+      from as2w_tasks import make_robotlab_rough_env
+      training_events = make_robotlab_rough_env(baseline=False).events
+    for key in ("push_robot", "base_wrench"):
+      if key in training_events:
+        env_cfg.events[key] = training_events[key]
+  if args.no_disturbances:
+    for key in ("push_robot", "base_wrench"):
+      env_cfg.events.pop(key, None)
+    if "reset_base" in env_cfg.events:
+      env_cfg.events["reset_base"].params["velocity_range"] = {}
   if args.seed is not None:
     env_cfg.seed = args.seed
     terrain = env_cfg.scene.terrain
@@ -86,6 +118,8 @@ def main() -> None:
     # the first one after an auto-reset, contains the chosen command.
     vx, vy, wz = args.command
     command_cfg = env_cfg.commands["twist"]
+    if hasattr(command_cfg, "mode_sampling"):
+      command_cfg.mode_sampling = False
     command_cfg.heading_command = False
     command_cfg.ranges.heading = None
     command_cfg.ranges.lin_vel_x = (vx, vx)
@@ -103,37 +137,85 @@ def main() -> None:
     ManagerBasedRlEnv(cfg=env_cfg, device=args.device),
     clip_actions=agent_cfg.clip_actions,
   )
-  runner_cls = load_runner_cls(args.task)
+  runner_cls = load_runner_cls(args.task) or MjlabOnPolicyRunner
   runner = runner_cls(env, asdict(agent_cfg), None, args.device)
-  try:
-    runner.load(args.checkpoint, map_location=args.device)
-  except Exception as exc:  # AMP tasks add their own optimiser groups
-    print(f"[WARN] full checkpoint load failed ({exc}); loading weights only")
-    runner.load(
-      args.checkpoint,
-      map_location=args.device,
-      load_cfg={
-        "actor": True,
-        "critic": True,
-        "optimizer": False,
-        "iteration": False,
-        "rnd": False,
-      },
-    )
+  runner.load(args.checkpoint, map_location=args.device, load_cfg={"actor": True})
   policy = runner.get_inference_policy(device=args.device)
 
   obs = env.get_observations().to(args.device)
   errors_xy, errors_yaw, speeds, heights, falls, steps = [], [], [], [], 0, 0
+  commands_xy, velocities_xy, absolute_errors_xy = [], [], []
+  leg_action_changes, leg_joint_speeds = [], []
+  previous_leg_action = None
+  previous_wheel_contact = None
+  wheel_touchdowns = 0
+  sustained_wheel_touchdowns = None
+  lifted_wheel_touchdowns = None
+  last_wheel_contact_height = None
+  peak_wheel_height = None
+  wheel_contact_samples = 0
+  wheel_contact_count = 0
+  wheel_air_steps = None
+  leg_joint_ids = None
+  if is_as2w_rough:
+    from as2w_tasks.robot import LEG_JOINTS
+    robot = env.unwrapped.scene["robot"]
+    wheel_sensor = env.unwrapped.scene["wheel_ground"]
+    leg_joint_ids = robot.find_joints(LEG_JOINTS)[0]
+    wheel_body_ids = [
+      robot.body_names.index(name.split("/")[-1]) for name in wheel_sensor.primary_names
+    ]
   command_levels = []
   with torch.inference_mode():
-    for _ in range(args.steps):
+    for step in range(args.steps + args.warmup_steps):
       actions = policy(obs)
       obs, _, dones, _ = env.step(actions.to(env.device))
       obs = obs.to(args.device)
+      if step < args.warmup_steps:
+        continue
+      if previous_leg_action is not None:
+        leg_action_changes.append((actions[:, :12] - previous_leg_action).abs().mean())
+      previous_leg_action = actions[:, :12].clone()
       done = dones.reshape(-1) > 0
       command = env.unwrapped.command_manager.get_command("twist")
       velocity = env.unwrapped.scene["robot"].data.root_link_lin_vel_b
       angular_velocity = env.unwrapped.scene["robot"].data.root_link_ang_vel_b
+      if leg_joint_ids is not None:
+        leg_joint_speeds.append(
+          env.unwrapped.scene["robot"].data.joint_vel[:, leg_joint_ids].abs().mean()
+        )
+        wheel_data = wheel_sensor.data
+        wheel_force = wheel_data.force[..., 2]
+        wheel_contact = wheel_force.abs() > 10.0
+        in_contact = wheel_data.found > 0
+        wheel_height = robot.data.body_link_pos_w[:, wheel_body_ids, 2]
+        if wheel_air_steps is None:
+          wheel_air_steps = torch.zeros_like(wheel_contact, dtype=torch.int32)
+          sustained_wheel_touchdowns = torch.zeros_like(wheel_air_steps)
+          lifted_wheel_touchdowns = torch.zeros_like(wheel_air_steps)
+          last_wheel_contact_height = torch.full_like(wheel_height, torch.inf)
+          peak_wheel_height = wheel_height.clone()
+        if previous_wheel_contact is not None:
+          touchdown = wheel_contact & ~previous_wheel_contact
+          wheel_touchdowns += int(touchdown.sum())
+          air_touchdown = (
+            in_contact & (wheel_air_steps * env.unwrapped.step_dt >= 0.06)
+            & ~done[:, None]
+          )
+          sustained_wheel_touchdowns += air_touchdown.int()
+          lifted_wheel_touchdowns += (
+            air_touchdown & (peak_wheel_height - last_wheel_contact_height >= 0.01)
+          ).int()
+          wheel_contact_samples += wheel_contact.numel()
+        wheel_contact_count += int(wheel_contact.sum())
+        wheel_air_steps = torch.where(in_contact | done[:, None], 0, wheel_air_steps + 1)
+        last_wheel_contact_height = torch.where(
+          in_contact, wheel_height, last_wheel_contact_height
+        ).masked_fill(done[:, None], torch.inf)
+        peak_wheel_height = torch.where(
+          in_contact | done[:, None], wheel_height, torch.maximum(peak_wheel_height, wheel_height)
+        )
+        previous_wheel_contact = wheel_contact.clone()
       levels = getattr(env.unwrapped.scene.terrain, "terrain_levels", None)
       keep = ~done
       if keep.any():
@@ -142,6 +224,9 @@ def main() -> None:
         )
         errors_yaw.append((command[keep, 2] - angular_velocity[keep, 2]).abs())
         speeds.append(command[keep, :2].norm(dim=-1))
+        commands_xy.append(command[keep, :2])
+        velocities_xy.append(velocity[keep, :2])
+        absolute_errors_xy.append((command[keep, :2] - velocity[keep, :2]).abs())
         heights.append(env.unwrapped.scene["robot"].data.root_link_pos_w[keep, 2])
         if levels is not None:
           command_levels.append(levels[keep].float())
@@ -159,7 +244,25 @@ def main() -> None:
   print(f"command         : {'fixed ' + str(args.command) if args.command else 'sampled'}")
   print(f"mean |cmd|      : {mean(speeds):.3f} m/s")
   print(f"error_vel_xy    : {mean(errors_xy):.3f} m/s")
+  if commands_xy:
+    cmd_xy = torch.cat(commands_xy).mean(dim=0).tolist()
+    vel_xy = torch.cat(velocities_xy).mean(dim=0).tolist()
+    error_xy = torch.cat(absolute_errors_xy).mean(dim=0).tolist()
+    print(f"mean cmd vx/vy  : {cmd_xy[0]:+.3f} / {cmd_xy[1]:+.3f} m/s")
+    print(f"mean vel vx/vy  : {vel_xy[0]:+.3f} / {vel_xy[1]:+.3f} m/s")
+    print(f"MAE vx/vy       : {error_xy[0]:.3f} / {error_xy[1]:.3f} m/s")
   print(f"error_vel_yaw   : {mean(errors_yaw):.3f} rad/s")
+  if leg_action_changes:
+    print(f"leg action Δ    : {torch.stack(leg_action_changes).mean().item():.3f} / step")
+  if leg_joint_speeds:
+    print(f"mean |leg dq|   : {torch.stack(leg_joint_speeds).mean().item():.3f} rad/s")
+    dt = env.unwrapped.step_dt
+    print(f"wheel loads/s   : {wheel_touchdowns / max(wheel_contact_samples * dt, 1e-9):.3f} / wheel (>10 N)")
+    rates = sustained_wheel_touchdowns.float() / max((args.steps - 1) * dt, dt)
+    print(f"touches/s >=60ms air: {rates.mean().item():.3f} mean / {rates.max().item():.3f} max per wheel")
+    lift_rates = lifted_wheel_touchdowns.float() / max((args.steps - 1) * dt, dt)
+    print(f"touches/s >=60ms air and >=1cm lift: {lift_rates.mean().item():.3f} mean / {lift_rates.max().item():.3f} max per wheel")
+    print(f"wheel contact   : {wheel_contact_count / max(args.steps * args.num_envs * 4, 1):.1%}")
   print(f"mean height     : {mean(heights):.3f} m")
   if command_levels:
     level = args.terrain_level if args.terrain_level is not None else mean(command_levels)

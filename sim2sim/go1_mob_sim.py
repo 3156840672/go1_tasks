@@ -150,6 +150,8 @@ def main() -> None:
     follow_distance=args.follow_distance,
     command_scale=COMMAND_LIMITS,
     joystick_path=args.joystick,
+    joystick_reset_button=args.joystick_reset_button,
+    joystick_debug=args.joystick_debug,
     banner=BANNER,
   )
 

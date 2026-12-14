@@ -28,18 +28,30 @@
 | CTS 教师-学生 | [go2_cts.md](go2_cts.md) | `Go2-Velocity-CTS` | 45 + 5 × 45 历史 | `go2_sim.py --cts` |
 | HIM | [go2_him.md](go2_him.md) | `Go2-Velocity-HIM` | 6 × 45 历史 | `go2_sim.py --him` |
 | DreamWaQ | [go2_dreamwaq.md](go2_dreamwaq.md) | `Go2-Velocity-DreamWaQ` | 5 × 45 历史 | `go2_sim.py --dreamwaq` |
+| DreamWaQ 足端特权观测 | [go2_dreamwaq.md](go2_dreamwaq.md#足端特权观测对照) | `Go2-Velocity-DreamWaQ-FootObs` | 5 × 45 历史 | `go2_sim.py --dreamwaq` |
+
+## As2-W
+
+| 任务 | 页面 | 任务 ID | actor 观测 | sim2sim |
+| --- | --- | --- | --- | --- |
+| 平地速度 | [As2-W](../as2w.md) | `Mjlab-Velocity-Flat-Unitree-As2W` | 53 | 无入口 |
+| 粗糙地形 | [As2-W](../as2w.md) | `Mjlab-Velocity-Rough-Unitree-As2W` | 57 | 无入口 |
+| 粗糙地形 HIM | [HIM](../as2w_him.md) | `Mjlab-Velocity-Rough-Unitree-As2W-HIM` | 6 × 57 历史 | `as2w_sim.py --him` |
+
+用 `uv run list-envs --keyword As2W` 列出任务，通过 `uv run train <ID>` 和
+`uv run play <ID>` 训练与播放。旧版 Rough 检查点见 [LegacyClip 说明](../as2w.md#动作)。
 
 ## 通用约定
 
 | 项 | 约定 |
 | --- | --- |
-| 任务 ID | 包内 ID 以 `Go1-`/`Go2-` 开头；Go1 还保留 mjlab 的 `Mjlab-Velocity-*-Unitree-Go1` 旧 ID |
+| 任务 ID | Go1 和 Go2 的包内 ID 以 `Go1-`、`Go2-` 开头。Go1 还保留 mjlab 的 `Mjlab-Velocity-*-Unitree-Go1` 旧 ID |
 | 列出任务 | `uv run go1-list-tasks`、`uv run go2-list-tasks` |
 | 训练 | `uv run go1-train <ID> --env.scene.num-envs 4096`，Go2 用 `go2-train` |
 | 播放 | `uv run go1-play <ID> --checkpoint-file logs/rsl_rl/<run>/model_*.pt` |
 | 检查点 | `logs/rsl_rl/<experiment_name>/<时间戳>/model_<迭代>.pt`，ONNX 由训练器在同目录写出 |
-| sim2sim | 见 [sim2sim/README.md](../../sim2sim/README.md)；三个入口脚本的地形参数完全一致 |
-| 测试 | `uv run pytest tests/ -q`，sim2sim 另有 `cd sim2sim && pytest tests/ -q` |
+| sim2sim | 四个入口的策略类型和地形参数见 [部署说明](../../sim2sim/README.md) |
+| 测试 | `uv run python -m pytest -q` 运行全部测试，按机型运行见 [测试说明](../../tests/README.md) |
 
 ## 与 `docs/` 长文档的关系
 

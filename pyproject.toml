@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "go1-tasks"
 version = "0.1.0"
-description = "Unitree Go1 and Go2 locomotion tasks for mjlab."
+description = "Unitree Go1, Go2 and As2-W locomotion tasks for mjlab."
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
 license = "Apache-2.0"
@@ -32,6 +32,7 @@ go1-list-tasks = "go1_tasks.cli:list_go1_tasks"
 [project.entry-points."mjlab.tasks"]
 go1 = "go1_tasks"
 go2 = "go2_tasks"
+as2w = "as2w_tasks"
 
 [dependency-groups]
 dev = [
@@ -40,8 +41,6 @@ dev = [
 
 [tool.uv.workspace]
 members = ["framework/mjlab"]
-
-[tool.uv]
 
 [[tool.uv.index]]
 url = "https://pypi.org/simple"
@@ -67,13 +66,14 @@ warp-lang = { index = "nvidia", marker = "sys_platform != 'darwin'" }
 torch = { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }
 
 [tool.uv.build-backend]
-module-name = ["go1_tasks", "go2_tasks"]
+module-name = ["go1_tasks", "go2_tasks", "as2w_tasks"]
 module-root = "src"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "sim2sim/tests"]
+pythonpath = [".", "sim2sim"]
 
 [tool.ruff]
 line-length = 88
 indent-width = 2
-extend-exclude = ["framework", "vendor"]
+extend-exclude = ["framework"]

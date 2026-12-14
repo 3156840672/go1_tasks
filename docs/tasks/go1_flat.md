@@ -9,7 +9,7 @@ x/y 线速度与 yaw 角速度。和 `Go1-Velocity-Rough` 的区别是去掉 187
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go1-Velocity-Flat`（历史 ID `Mjlab-Velocity-Flat-Unitree-Go1`，本机两者都已注册） |
-| 环境配置 | `src/go1_tasks/env_cfgs.py::unitree_go1_flat_env_cfg` |
+| 环境配置 | `src/go1_tasks/env_cfgs/base.py::unitree_go1_flat_env_cfg` |
 | Runner | `VelocityOnPolicyRunner`，算法为 rsl-rl 的 `PPO` |
 | 检查点目录 | `logs/rsl_rl/go1_velocity/<run>/`（`experiment_name` 与 rough 共用） |
 

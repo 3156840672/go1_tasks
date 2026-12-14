@@ -52,9 +52,9 @@ $$
 
 - **速度 MSE** 让估计值接近仿真真值，单位是 `(m/s)²`。其平方根是按三个轴合并的 RMSE。
 - **下一帧 MSE** 让历史编码保留有助于预测机器人运动的信息。目标使用归一化观测，数值没有统一的物理单位。
-- **KL** 衡量编码得到的高斯分布与标准正态先验的差异。`β` 控制这项约束的强度，本实现默认 `0.5`。若 KL 长期趋近零，编码分布可能几乎不随输入变化。结合重建误差和速度跟踪表现，才能判断隐变量是否还带有任务相关信息。
+- **KL** 衡量编码得到的高斯分布与标准正态先验的差异。`β` 从 `0` 随 CENet 的有效更新轮数线性增加，200 轮后达到 `0.02`。较弱的早期约束给编码器留出学习预测信息的时间。用 `--agent.algorithm.cenet-beta` 和 `--agent.algorithm.cenet-beta-warmup` 配置上限和预热轮数，预热为 `0` 时使用固定权重。这个调度是 Go2 复现中的训练调整。[KL 预热方法](https://aclanthology.org/K16-1002/)
 
-PPO 先更新 actor/critic，随后用相同批次的有效转移更新 CENet。策略梯度只更新策略网络。训练采样隐变量，导出使用 $\mu$ 做确定性推理。训练 rollout 会保存生成该动作时实际用到的 64 维 actor 输入。这样 PPO 重算动作概率时会复用同一个隐变量和速度选择。
+PPO 先更新 actor/critic，随后用相同批次的有效转移更新 CENet。策略梯度只更新策略网络。VAE 解码器在训练时继续采样 $z_t$，actor 在采样经验和部署时都使用后验均值 $\mu$。训练 rollout 会保存生成该动作时实际用到的 64 维 actor 输入。这样 PPO 重算动作概率时会复用相同的上下文和速度选择。
 
 ## 第三步　理解 PPO 和 AdaBoot 如何一起训练
 
@@ -109,7 +109,23 @@ uv run tensorboard --logdir logs/rsl_rl
 
 首次在 GPU 上运行时，Warp 会编译碰撞等 CUDA 内核。若终端还在打印 `Module ... (compiled)`，请继续等待，看到 `Learning iteration 0/1000` 就表示已进入第一轮训练。若在编译期间按下 `Ctrl+C`，直接重跑训练命令即可，已成功写入缓存的内核一般会复用。
 
-重点读 TensorBoard 的 `Loss/cenet_velocity_mse`、`Loss/cenet_next_obs_mse`、`Loss/cenet_kl`、`Loss/adaboot_probability`，以及地形课程、摔倒终止率和速度跟踪误差。`adaboot_probability` 受当轮完成的回合影响，可以上下波动。评估脚本固定速度指令和地形难度，可把学习曲线的变化与实际跟踪能力对上。
+重点读 TensorBoard 的 `Loss/cenet_velocity_mse`、`Loss/cenet_next_obs_mse`、`Loss/cenet_kl`、`Loss/cenet_beta` 和 `Loss/cenet_context_std`。最后一项是同批不同历史的后验均值逐维标准差的平均，用来观察 actor 实际收到的上下文有没有随观测变化。预热结束后，把它和下一帧重建误差一起看。确认隐变量对策略有用还需要在相同台阶和指令下比较正常推理与隐变量置零时的动作及通过情况。`Loss/adaboot_probability` 受当轮完成的回合影响，可以上下波动。
+
+### 足端特权观测对照
+
+原任务 `Go2-Velocity-DreamWaQ` 的 critic 输入是 238 维。`Go2-Velocity-DreamWaQ-FootObs` 在末尾追加 4 维足端接触状态、4 维足端离地高度、12 维足端接触力、4 维足端腾空时间、1 维足端滑动摩擦系数和 3 维机身质心偏移，critic 输入共 266 维。滑动摩擦来自模型中已随机化的四足共享系数。质心偏移是 `base_link` 的质心相对标称位置的三轴偏移，单位为米。两项任务共用同一份随机化、奖励、课程、CENet 和 AdaBoot 配置，actor 都读取 5×45 维历史。
+
+下面的命令与原任务最近一次完整训练使用相同的环境数、种子和轮数。新任务从头训练，日志输出到 `logs/rsl_rl/go2_dreamwaq_foot_obs/`。
+
+```bash
+uv run go2-train Go2-Velocity-DreamWaQ-FootObs \
+  --env.scene.num-envs 512 --agent.max-iterations 10000 \
+  --agent.seed 42 --agent.logger tensorboard
+```
+
+播放新检查点时，下面的 `go2-play` 和评估命令使用新任务 ID。独立 MuJoCo 仍用 `--dreamwaq` 读取任一任务自己的检查点，对照评估时固定同一个台阶、等级、起点和速度指令。
+
+此前生成的 262 维 `FootObs` 检查点可以播放和评估。由于 critic 输入尺寸变了，请为 266 维配置开一个新训练，以便和原版对照。
 
 ## 第六步　播放、评分和 sim2sim
 
@@ -159,7 +175,7 @@ sim2sim 的 `--steps` 是物理步数，2000 步约 10 s。对于无头运行，
 
 ## 阅读源码的顺序
 
-1. [环境与观测配置](../../src/go2_tasks/env_cfgs.py) 的 `unitree_go2_dreamwaq_env_cfg`。
+1. [环境与观测配置](../../src/go2_tasks/env_cfgs/dreamwaq.py) 的 `unitree_go2_dreamwaq_env_cfg`。
 2. [CENet 和训练](../../src/go2_tasks/dreamwaq.py) 中的 `CENet.losses`、`DreamWaQPPO.act`、`process_env_step`、`update`。
-3. [训练与导出回归测试](../../tests/test_go2_dreamwaq.py)，可见一个带复位的两环境样例，以及同一输入在 PyTorch、TorchScript 和 ONNX 中的输出比较。
+3. [训练与导出回归测试](../../tests/go2/test_go2_dreamwaq.py)，可见一个带复位的两环境样例，以及同一输入在 PyTorch、TorchScript 和 ONNX 中的输出比较。
 4. [独立 MuJoCo ONNX 模块](../../sim2sim/quadruped_sim/policies/dreamwaq.py)，看到 225 维历史如何交给导出的策略。

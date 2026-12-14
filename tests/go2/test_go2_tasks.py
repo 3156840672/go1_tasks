@@ -1,13 +1,15 @@
 """Go2 asset, registration, and environment smoke tests."""
 
-import torch
 import math
+from pathlib import Path
+
+import torch
 
 from mjlab.actuator import DcMotorActuator
 from mjlab.entity import Entity
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.mdp.actions import JointPositionActionCfg
-from mjlab.tasks.registry import list_tasks, load_env_cfg
+from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg
 
 from go2_tasks import TASK_IDS
 from go2_tasks.env_cfgs import (
@@ -31,6 +33,16 @@ from go2_tasks.robots.go2 import (
   JOINT_NAMES,
   get_go2_robot_cfg,
 )
+
+
+def test_go2_amp_references_are_packaged(tmp_path, monkeypatch) -> None:
+  monkeypatch.chdir(tmp_path)
+  reference = Path(GO2_AMP_REFERENCE_PATH)
+  clips = list(reference.rglob("*.npz"))
+  assert len(clips) == 17
+  assert len({clip.parent for clip in clips}) == 11
+  for task in ("amp", "rough_amp"):
+    assert load_rl_cfg(TASK_IDS[task]).algorithm.reference_path == str(reference)
 
 
 def test_go2_asset_contract() -> None:

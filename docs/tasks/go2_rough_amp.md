@@ -10,7 +10,7 @@ critic 用 259 维非对称观测，风格判别器与 PPO 同步训练。与 `G
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-Rough-AMP` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_rough_amp_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/amp.py::unitree_go2_rough_amp_env_cfg` |
 | Runner | `VelocityOnPolicyRunner` + `go1_tasks.amp.AmpPPO` |
 | 检查点目录 | `logs/rsl_rl/go2_rough_amp/<run>/`，仓库里有 `2026-11-01_19-32-22`（含 `model_9999.pt`） |
 
@@ -62,7 +62,7 @@ uv run go2-train Go2-Velocity-Rough-AMP \
 - **地形**：14 种地形、10 行难度、初始等级固定 0；`random_rough` 换成
   `CurriculumRandomRoughTerrainCfg`（噪声幅度按难度从 12.5% 缩放到 100%），
   升降级仍用位移口径的 `terrain_levels_vel`。
-- **AMP**：参考动作 `logs/amp/go2_reference`（`GO2_AMP_REFERENCE_PATH`，17 段），
+- **AMP**：参考动作 `src/go2_tasks/assets/go2_reference`（`GO2_AMP_REFERENCE_PATH`，17 段），
   50% reset 用参考帧初始化；`zero_command_amp_threshold=0`。
 - **域随机化**：在 rough 已有的编码器偏置、足底摩擦、躯干质心之外，追加惯量
   扰动、`Kp/Kd` ×0.9–1.1、关节摩擦 0–0.05，推力扰动改为 4–8 s 一次、±0.3 m/s
@@ -96,7 +96,7 @@ uv run python sim2sim/go2_sim.py \
   --terrain-column open_stairs --command 0.5 0 0
 ```
 
-`sim2sim/README.md` 记录的同检查点 400 步实测（取后半段均值）：
+同检查点的 sim2sim 400 步实测（取后半段均值）：
 
 | 场景 | 实测 |
 | --- | --- |
@@ -121,4 +121,4 @@ uv run python sim2sim/go2_sim.py \
 
 - [Go2 训练与部署约定](../go2.md)、[Go2 论文式 AMP 与 LSTM 学生](../go2_paper_amp.md)
 - [AMP 训练教程](../amp_tutorial.md)
-- sim2sim 实测与地形选格：[`sim2sim/README.md`](../../sim2sim/README.md)
+- sim2sim 用法与地形选格：[`sim2sim/README.md`](../../sim2sim/README.md)

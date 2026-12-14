@@ -12,7 +12,7 @@
 uv run python tools/export_sim2sim_terrain.py
 ```
 
-生成逻辑和运行参数见 [sim2sim 说明](../README.md#2-地形)。不要手工修改导出的
+生成逻辑和运行参数见 [sim2sim 说明](../README.md#3-地形)。不要手工修改导出的
 XML；应在 `src/go2_tasks/terrains.py` 或导出脚本中修改来源并重新导出。
 
 ## rl_sar

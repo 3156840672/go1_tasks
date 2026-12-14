@@ -31,6 +31,9 @@ AMP 判别器只看 31 维单帧状态），再用 DAgger 蒸馏成只吃 45 维
 
 ## 训练
 
+首次训练先运行 `uv run python tools/build_go2_paper_amp_dataset.py`，从包内的
+17 段动作生成教师使用的 13 段参考数据。已有数据集可直接[校验](../go2_paper_amp.md)。
+
 ```bash
 uv run go2-train Go2-Velocity-Rough-AMP-Teacher \
   --env.scene.num-envs 1024 \
@@ -53,7 +56,7 @@ model_<轮数>.pt --agent.algorithm.reset-discriminator-on-resume True`；
 | 判别器 | `62 → 1024 → 512 → 1`，ELU，每轮 2 批、批 1024，trunk 权重衰减 1e-3、head 1e-1 |
 
 - **参考动作**：`logs/amp/go2_paper_reference`，13 段（六类方向各 2 段 + 1.6 s 站立），
-  每段取中间 2.5 s，合计 1580 个转移（1593 帧、31.9 s），站立占 5.06%。判别器只看 31 维
+  移动片段各取中间 2.5 s，合计 1580 个转移（1593 帧、31.6 s），站立占 5.06%。判别器只看 31 维
   （关节角 12、关节速度 12、机身线速度 3、角速度 3、相对地形高度 1），风格权重 2.0。
 - **地形课程**：14 种地形、初始等级 0；`terrain_levels_from_tracking` 要求命令平移
   速度 > 0.1 m/s、没早摔、线速度跟踪 ≥ 0.85 且已走出格子中心才升级，跟踪 < 0.5 或
@@ -85,10 +88,10 @@ uv run go2-play Go2-Velocity-Rough-AMP-Teacher \
 枚举 14 种地形 × 指定等级 × `--repeats` 个实例，前进 0.4 m/s，走出 4 m 记为穿越。
 论文命令集的固定指令评测用 `tools/evaluate_go2_paper_amp.py <ckpt> --output x.json`。
 
-另有两个只对教师有效的脚本（默认 `--device cuda:0`，无卡时传 `cpu`）：
+教师动作预览脚本如下（默认 `--device cuda:0`，无卡时传 `cpu`）：
 `record_go2_paper_amp_preview.py <ckpt> --preview-command {stand,forward,turn} --output
-x.json --video-output x.mp4`，以及按 `flat`/`rough` × 3 个种子评测的
-`train_validate_go2_paper_amp.py`。
+x.json --video-output x.mp4`。多种子评测可重复运行上面的固定指令评估脚本，
+分别设置 `--terrain flat` / `--terrain rough` 及 `--seed 42` / `43` / `44`。
 
 教师还要看 `amp_expert_logit` / `amp_policy_logit` 是否饱和、`amp_style_reward_raw` 是否
 接近 0、`Curriculum/terrain_levels/mean` 是否上升；学生只看 `action_mse` / `latent_mse`。

@@ -1,4 +1,4 @@
-"""Go2 policy heads: paper AMP LSTM student and HIM history encoder."""
+"""Go2 paper AMP student and Go2-specific HIM checkpoint selection."""
 
 from __future__ import annotations
 
@@ -7,29 +7,35 @@ from pathlib import Path
 import torch
 from torch import nn
 
-from .actor import ACTION_DIM, linear_dims
+from .actor import ACTION_DIM
+from .him import (
+  HIM_CONTRACT_VERSION,
+  HIM_HISTORY_STEPS,
+  HIM_OBS_DIM,
+  HIM_VELOCITY_DIM,
+  LOG_ROOT,
+  HimActor,
+  load_him_actor,
+)
+
+# Keep the original Go2 imports available to standalone deployment scripts.
+__all__ = [
+  "AMP_OBS_DIM",
+  "HIM_CONTRACT_VERSION",
+  "HIM_HISTORY_STEPS",
+  "HIM_OBS_DIM",
+  "HIM_VELOCITY_DIM",
+  "LOG_ROOT",
+  "HimActor",
+  "PaperAmpStudentActor",
+  "load_him_actor",
+  "load_him_policy",
+  "load_paper_amp_student",
+  "resolve_checkpoint",
+]
 
 #: AMP and the LSTM student drop the privileged base linear velocity.
 AMP_OBS_DIM = 45
-HIM_OBS_DIM = 45
-HIM_HISTORY_STEPS = 6
-HIM_VELOCITY_DIM = 3
-HIM_CONTRACT_VERSION = 2
-
-#: <repo>/logs/rsl_rl, shared by every task in the workspace.
-LOG_ROOT = Path(__file__).resolve().parents[3] / "logs" / "rsl_rl"
-
-
-def _mlp(
-  input_dim: int, output_dim: int, hidden_dims: tuple[int, ...]
-) -> nn.Sequential:
-  layers: list[nn.Module] = []
-  width = input_dim
-  for hidden in hidden_dims:
-    layers += [nn.Linear(width, hidden), nn.ELU()]
-    width = hidden
-  layers.append(nn.Linear(width, output_dim))
-  return nn.Sequential(*layers)
 
 
 class PaperAmpStudentActor(nn.Module):
@@ -72,51 +78,6 @@ class PaperAmpStudentActor(nn.Module):
     return self.low_level(torch.cat((obs, latent), dim=-1))
 
 
-class HimActor(nn.Module):
-  """Inference copy of the HIM policy (history encoder + policy MLP).
-
-  HIMLoco stacks the history newest-first.  This module keeps the same
-  ordering internally, so the caller only feeds the current 45-D
-  proprioceptive observation and the ring buffer is maintained here.
-  """
-
-  def __init__(
-    self,
-    obs_dim: int = HIM_OBS_DIM,
-    history_steps: int = HIM_HISTORY_STEPS,
-    velocity_dim: int = HIM_VELOCITY_DIM,
-    latent_dim: int = 16,
-    encoder_hidden_dims: tuple[int, ...] = (128, 64),
-    hidden_dims: tuple[int, ...] = (512, 256, 128),
-  ) -> None:
-    super().__init__()
-    self.obs_dim = obs_dim
-    self.history_steps = history_steps
-    self.velocity_dim = velocity_dim
-    self.encoder = _mlp(
-      history_steps * obs_dim, velocity_dim + latent_dim, encoder_hidden_dims
-    )
-    self.mlp = _mlp(obs_dim + velocity_dim + latent_dim, ACTION_DIM, hidden_dims)
-    self._history: torch.Tensor | None = None
-
-  def reset(self, batch_size: int = 1) -> None:
-    self._history = torch.zeros(batch_size, self.history_steps, self.obs_dim)
-
-  def forward(self, obs: torch.Tensor) -> torch.Tensor:
-    if self._history is None or self._history.shape[0] != obs.shape[0]:
-      self.reset(obs.shape[0])
-    assert self._history is not None
-    # Newest sample first, matching HIMLoco's observation buffer.
-    self._history = torch.roll(self._history, 1, dims=1)
-    self._history[:, 0] = obs
-    parts = self.encoder(self._history.flatten(1))
-    velocity = parts[..., : self.velocity_dim]
-    latent = torch.nn.functional.normalize(
-      parts[..., self.velocity_dim :], dim=-1, p=2
-    )
-    return self.mlp(torch.cat((obs, velocity, latent), dim=-1))
-
-
 def load_paper_amp_student(checkpoint_path: Path) -> PaperAmpStudentActor:
   checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
   required = {
@@ -151,14 +112,14 @@ def resolve_checkpoint(path: str | Path) -> Path:
   )
   if text in {"latest", "last"}:
     # Other tasks (rough, AMP, ...) also write model_*.pt; only HIM loads here.
-    him = [item for item in checkpoints if "him" in item.parts[-3].lower()]
-    if not him and not checkpoints:
+    him = [item for item in checkpoints if item.parts[-3] == "go2_him"]
+    if not him:
       raise ValueError(f"No checkpoints under {LOG_ROOT}")
-    return (him or checkpoints)[0]
+    return him[0]
   candidate = Path(text).expanduser()
   if candidate.exists():
     return candidate
-  pool = [item for item in checkpoints if "him" in item.parts[-3].lower()]
+  pool = [item for item in checkpoints if item.parts[-3] == "go2_him"]
   recent = "\n".join(f"  {item}" for item in (pool or checkpoints)[:3]) or "  (none)"
   raise ValueError(
     f"Checkpoint not found: {candidate}\n"
@@ -169,51 +130,4 @@ def resolve_checkpoint(path: str | Path) -> Path:
 
 def load_him_policy(checkpoint_path: str | Path) -> HimActor:
   """Load a HIM checkpoint produced by ``Go2-Velocity-HIM``."""
-  checkpoint = torch.load(
-    resolve_checkpoint(checkpoint_path), map_location="cpu", weights_only=True
-  )
-  state = checkpoint.get("actor_state_dict")
-  if not isinstance(state, dict) or "estimator.encoder.0.weight" not in state:
-    raise ValueError("Checkpoint is not a HIM policy")
-  if checkpoint.get("him_contract_version") != HIM_CONTRACT_VERSION:
-    raise ValueError(
-      "Incompatible HIM checkpoint: train a new policy with the corrected "
-      "history, SwAV gradient, and observation scales"
-    )
-  encoder_dims = linear_dims(state, "estimator.encoder.")
-  mlp_dims = linear_dims(state, "mlp.")
-  flat_dim = state["estimator.encoder.0.weight"].shape[1]
-  latent_dim = encoder_dims[-1] - HIM_VELOCITY_DIM
-  if flat_dim % HIM_OBS_DIM != 0:
-    raise ValueError(f"Unexpected HIM encoder input: {flat_dim}")
-  history_steps = flat_dim // HIM_OBS_DIM
-  first_mlp_key = min(
-    (key for key in state if key.startswith("mlp.") and key.endswith(".weight")),
-    key=lambda key: int(key[len("mlp.") :].split(".")[0]),
-  )
-  if state[first_mlp_key].shape[1] != HIM_OBS_DIM + HIM_VELOCITY_DIM + latent_dim:
-    raise ValueError("HIM encoder/MLP latent dimensions disagree")
-  if mlp_dims[-1] != ACTION_DIM:
-    raise ValueError(f"Policy outputs {mlp_dims[-1]} actions, expected {ACTION_DIM}")
-  actor = HimActor(
-    history_steps=history_steps,
-    latent_dim=latent_dim,
-    encoder_hidden_dims=encoder_dims[:-1],
-    hidden_dims=mlp_dims[:-1],
-  )
-  actor.encoder.load_state_dict(
-    {
-      key[len("estimator.encoder.") :]: value
-      for key, value in state.items()
-      if key.startswith("estimator.encoder.")
-    }
-  )
-  actor.mlp.load_state_dict(
-    {
-      key[len("mlp.") :]: value
-      for key, value in state.items()
-      if key.startswith("mlp.")
-    }
-  )
-  actor.reset()
-  return actor.eval()
+  return load_him_actor(resolve_checkpoint(checkpoint_path), HIM_OBS_DIM, ACTION_DIM)

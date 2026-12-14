@@ -10,7 +10,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-HIM` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_him_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/him.py::unitree_go2_him_env_cfg` |
 | Runner | `VelocityOnPolicyRunner` + `go2_tasks.him.HIMPPO`，actor 为 `HIMActor` |
 | 检查点目录 | `logs/rsl_rl/go2_him/<run>/`，仓库里有 `2026-11-07_13-21-07`（`model_5050.pt`）与 `2026-11-08_15-10-07`（`model_7400.pt`） |
 

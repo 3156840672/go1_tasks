@@ -11,7 +11,7 @@ MoB（Mixture of Behaviors，Walk These Ways 的 Go1 移植）用一个 8 维行
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go1-Velocity-MoB`（历史 ID `Mjlab-Velocity-MoB-Unitree-Go1`，本机两者都已注册） |
-| 环境配置 | `src/go1_tasks/env_cfgs.py::unitree_go1_mob_env_cfg` |
+| 环境配置 | `src/go1_tasks/env_cfgs/mob.py::unitree_go1_mob_env_cfg` |
 | Runner | `MobOnPolicyRunner`（保存/恢复速度课程状态），算法为 rsl-rl 的 `PPO` |
 | 检查点目录 | `logs/rsl_rl/go1_mob/<run>/`（`experiment_name=go1_mob`） |
 

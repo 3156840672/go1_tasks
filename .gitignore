@@ -10,13 +10,8 @@ __pycache__/
 .mypy_cache/
 build/
 dist/
-# Keep generated runs and raw recordings local, but version the small final
-# Go2 AMP dataset required for a fresh checkout to train successfully.
-logs/*
-!logs/amp/
-logs/amp/*
-!logs/amp/go2_reference/
-!logs/amp/go2_reference/**
+# Training runs, raw recordings and derived datasets.
+/logs/
 wandb/
 *.mp4
 .DS_Store

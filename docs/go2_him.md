@@ -41,8 +41,8 @@ HIM 的出发点是内部模型控制（IMC）：控制器不必显式识别外�
 | 历史编码器 / 目标网络 / 原型 | `rsl_rl/modules/him_estimator.py` | `src/go2_tasks/him.py::HIMEstimator` |
 | 策略 + 估计器组合 | `modules/him_actor_critic.py` | `him.py::HIMActor` |
 | PPO + 估计器优化 | `algorithms/him_ppo.py` | `him.py::HIMPPO` |
-| 特权观测与历史缓冲 | `legged_gym/envs/base/legged_robot.py` | `src/go2_tasks/env_cfgs.py::unitree_go2_him_env_cfg` |
-| 部署网络 | `play.py` 导出 | `him.py::_HIMExport`、`sim2sim/quadruped_sim/policies/go2.py::HimActor` |
+| 特权观测与历史缓冲 | `legged_gym/envs/base/legged_robot.py` | `src/go2_tasks/env_cfgs/him.py::unitree_go2_him_env_cfg` |
+| 部署网络 | `play.py` 导出 | `him.py::_HIMExport`、`sim2sim/quadruped_sim/policies/him.py::HimActor` |
 
 ### 2.1 训练地形
 

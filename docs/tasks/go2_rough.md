@@ -10,7 +10,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-Rough` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_rough_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/base.py::unitree_go2_rough_env_cfg` |
 | Runner | `VelocityOnPolicyRunner`（PPO，非对称 actor/critic） |
 | 检查点目录 | `logs/rsl_rl/go2_rough/<run>/`，仓库里有 `2026-11-07_20-12-16`（只存了 `model_9999.pt`） |
 

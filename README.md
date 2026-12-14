@@ -1,11 +1,11 @@
 # go1-tasks
 
-本项目将多种四足机器人强化学习方法移植到 MuJoCo/mjlab 的
-Unitree Go1 和 Go2 任务中，并提供平地、崎岖地形速度跟踪基线。运行所需的 `mjlab`
-框架随仓库打包；克隆后无需额外下载源码即可安装、训练与播放。项目包含
-`rough`、`flat`、`mob`、`amp`、`cts` 五类共享任务；Go2 另外提供单阶段
-Rough AMP、论文式 AMP 教师/LSTM 学生和 HIM 内部模型任务。Go1和Go2各有独立的任务ID，
-并额外提供一套 Go1 RMA 两阶段训练流程。
+本项目基于 MuJoCo 和仓库自带的 mjlab，提供 Unitree Go1、Go2 与轮足机器人
+As2-W 的速度跟踪训练、评估和独立仿真。
+
+[安装](#克隆与安装) · [任务与命令](docs/tasks/README.md) · [方法文档](docs/README.md) · [仿真验证](sim2sim/README.md) · [测试](tests/README.md)
+
+## Go1 与 Go2 任务
 
 | key | Go1 任务 ID | Go2 任务 ID | 说明 |
 | --- | --- | --- | --- |
@@ -17,9 +17,13 @@ Rough AMP、论文式 AMP 教师/LSTM 学生和 HIM 内部模型任务。Go1和G
 | `paper_amp_teacher` | - | `Go2-Velocity-Rough-AMP-Teacher` | 论文式特权教师；学生由独立命令蒸馏 |
 | `cts` | `Go1-Velocity-CTS` | `Go2-Velocity-CTS` | 并发师生策略 |
 | `him` | - | `Go2-Velocity-HIM` | 混合内部模型（HIMLoco）：历史编码器 + 速度回归 + SwAV 嵌入 |
+| `dreamwaq` | - | `Go2-Velocity-DreamWaQ` | 五帧历史估计速度和环境隐变量 |
+| `dreamwaq_foot_obs` | - | `Go2-Velocity-DreamWaQ-FootObs` | 足端特权观测对照实验 |
 
 Go1 RMA 使用独立的 `go1-train-rma` 命令训练 teacher 和 adaptation module，
 不注册为普通 PPO 任务 ID。
+
+轮足机型 As2-W 提供独立的平地、粗糙地形和 HIMLoco 速度跟踪任务，模型参数、训练命令和实机接口约定见 [As2-W 使用说明](docs/as2w.md)。
 
 ## 论文与复现范围
 
@@ -39,15 +43,18 @@ Go1 RMA 使用独立的 `go1-train-rma` 命令训练 teacher 和 adaptation modu
 [`docs/mob.md`](docs/mob.md)、[`docs/cts.md`](docs/cts.md) 和
 [`docs/go2_paper_amp.md`](docs/go2_paper_amp.md)。
 
-项目结构：
+## 项目结构
 
-- [`src/go1_tasks/`](src/go1_tasks/README.md)：Go1 任务以及当前两款机器人复用的算法实现。
-- [`src/go2_tasks/`](src/go2_tasks/README.md)：Go2 任务、机器人 profile 与自包含 Go2 资产。
-- [`framework/mjlab/`](framework/mjlab/README.md)：基于上游 1.6.0 的本地 `mjlab` 框架，只保留通用仿真、
-  环境、地形、传感器、RL 组件和 Unitree Go1 资产；以 uv workspace 成员的
-  形式随本项目一起安装。
-- [`sim2sim/`](sim2sim/README.md)：独立 MuJoCo 推理场景、Go1/Go2 模型、地形资源与部署测试。
-- [`docs/`](docs/README.md)、[`tests/`](tests/README.md)、[`tools/`](tools/README.md)：方法文档、任务测试和辅助脚本。
+| 目录 | 内容 |
+| --- | --- |
+| [src/go1_tasks/](src/go1_tasks/README.md) | Go1 环境、RMA 及 Go2 复用的 AMP、CTS、MoB 算法 |
+| [src/go2_tasks/](src/go2_tasks/README.md) | Go2 任务、模型、地形和 [17 段 AMP 参考动作](src/go2_tasks/assets/go2_reference/) |
+| [src/as2w_tasks/](src/as2w_tasks/README.md) | As2-W 模型、轮足控制、Flat、Rough 和 HIM 配置 |
+| [framework/mjlab/](framework/mjlab/README.md) | 本地 mjlab 1.6.0 框架与 Go1 模型，由 uv 工作区管理 |
+| [sim2sim/](sim2sim/README.md) | 独立 MuJoCo 场景、策略推理、地形资源和部署测试 |
+| [tools/](tools/README.md) | 数据采集与转换、地形导出和检查点评估 |
+| [tests/](tests/README.md) 和 [docs/](docs/README.md) | 训练侧测试与使用文档 |
+| `logs/` 和 `wandb/` | 本地训练记录、检查点、采集数据和派生数据集，Git 忽略这两个目录 |
 
 ## 克隆与安装
 
@@ -60,10 +67,11 @@ cd go1-tasks
 uv sync --locked
 uv run go1-list-tasks
 uv run go2-list-tasks
+uv run list-envs --keyword As2W
 ```
 
-`uv sync` 会创建 `.venv`、解析并安装全部依赖，并把 `mjlab`、`go1_tasks` 和
-`go2_tasks` 以可编辑方式安装进去。MuJoCo 与 MuJoCo Warp 3.11 从 PyPI 安装；
+`uv sync` 会创建 `.venv`、解析并安装全部依赖，并把 `mjlab`、`go1_tasks`、
+`go2_tasks` 和 `as2w_tasks` 以可编辑方式安装进去。MuJoCo 与 MuJoCo Warp 3.11 从 PyPI 安装；
 Linux 默认使用 CUDA 12.8 的 torch。若只需 CPU，
 把 `pyproject.toml` 里的
 
@@ -75,41 +83,11 @@ torch = { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }
 
 ## 任务 ID
 
-本项目为 Go1 注册两套 ID，Go2 只注册包内 ID：
+[任务索引](docs/tasks/README.md) 按机型列出任务 ID、观测维度、训练与评估命令和 sim2sim 入口。
 
-- Go1 历史 ID（`Mjlab-Velocity-Rough/Flat/MoB/CTS-Unitree-Go1`）——由
-  `go1_tasks` 注册；
-- 包内 ID（`Go1-Velocity-*`、`Go2-Velocity-*`）——始终可用。
-
-Go1 AMP 只注册包内 ID，其余四项也有对应的历史 ID；Go2 任务都使用
-`Go2-Velocity-*`。已有历史 ID 与对应包内 ID 指向同一份配置。查看当前生效的 ID：
-
-```bash
-uv run go1-list-tasks
-uv run go2-list-tasks
-```
-
-### 任务总表
-
-每个任务的观测、训练命令、评估指标、sim2sim 入口和已知限制见 `docs/tasks/` 下
-对应的页面（索引：[`docs/tasks/README.md`](docs/tasks/README.md)）。
-
-| 任务 | 任务 ID | 页面 |
-| --- | --- | --- |
-| Go1 平地速度 | `Go1-Velocity-Flat` | [go1_flat](docs/tasks/go1_flat.md) |
-| Go1 崎岖地形速度 | `Go1-Velocity-Rough` | [go1_rough](docs/tasks/go1_rough.md) |
-| Go1 AMP | `Go1-Velocity-AMP` | [go1_amp](docs/tasks/go1_amp.md) |
-| Go1 MoB | `Go1-Velocity-MoB` | [go1_mob](docs/tasks/go1_mob.md) |
-| Go1 CTS | `Go1-Velocity-CTS` | [go1_cts](docs/tasks/go1_cts.md) |
-| Go1 RMA 两阶段 | 未注册，复用 Rough 环境 | [go1_rma](docs/tasks/go1_rma.md) |
-| Go2 平地速度 | `Go2-Velocity-Flat` | [go2_flat](docs/tasks/go2_flat.md) |
-| Go2 盲崎岖地形 | `Go2-Velocity-Rough` | [go2_rough](docs/tasks/go2_rough.md) |
-| Go2 AMP | `Go2-Velocity-AMP` | [go2_amp](docs/tasks/go2_amp.md) |
-| Go2 崎岖地形 AMP | `Go2-Velocity-Rough-AMP` | [go2_rough_amp](docs/tasks/go2_rough_amp.md) |
-| Go2 论文式 Rough AMP | `Go2-Velocity-Rough-AMP-Teacher` | [go2_paper_amp](docs/tasks/go2_paper_amp.md) |
-| Go2 MoB | `Go2-Velocity-MoB` | [go2_mob](docs/tasks/go2_mob.md) |
-| Go2 CTS | `Go2-Velocity-CTS` | [go2_cts](docs/tasks/go2_cts.md) |
-| Go2 HIM | `Go2-Velocity-HIM` | [go2_him](docs/tasks/go2_him.md) |
+- Go1 使用 `Go1-Velocity-*`。Rough、Flat、MoB、CTS 同时兼容历史 ID `Mjlab-Velocity-*-Unitree-Go1`。
+- Go2 使用 `Go2-Velocity-*`，包含 [DreamWaQ 及足端观测对照实验](docs/tasks/go2_dreamwaq.md)。
+- As2-W 使用 `Mjlab-Velocity-*-Unitree-As2W` 及其变体，训练与回放入口为 `train` 和 `play`。
 
 检查点统一在 `logs/rsl_rl/<experiment_name>/<时间戳>/model_<迭代>.pt`，训练器在
 同一目录写出 `<时间戳>.onnx` 部署图。
@@ -128,7 +106,7 @@ uv run go2-play Go2-Velocity-Rough \
   --viewer viser
 ```
 
-Go2 AMP 使用 `logs/amp/go2_reference` 下的 Go2 MPC/WBC 参考动作（Trot、Flying
+Go2 AMP 使用 `src/go2_tasks/assets/go2_reference` 下的 Go2 MPC/WBC 参考动作（Trot、Flying
 Trot、Pace、Dynamic/Static Walk 与左右转向），不能复用 Go1 的参考数据。
 参考动作的采集、转换与校验见 [`docs/go2.md`](docs/go2.md)。Go2 的固定关节顺序、
 电机限制、策略 I/O 与实机安全要求也见该文档。
@@ -139,9 +117,11 @@ Trot、Pace、Dynamic/Static Walk 与左右转向），不能复用 Go1 的参�
 uv run go2-train Go2-Velocity-Rough-AMP --env.scene.num-envs 1024
 ```
 
-论文式两阶段方法先训练 AMP 教师，再在学生自身访问的状态上用 DAgger 蒸馏：
+论文式两阶段方法先训练 AMP 教师，再用 DAgger 蒸馏。首次训练前，从包内参考动作生成教师数据集。
+已有 `logs/amp/go2_paper_reference/` 时跳过第一条命令。
 
 ```bash
+uv run python tools/build_go2_paper_amp_dataset.py
 uv run go2-train Go2-Velocity-Rough-AMP-Teacher \
   --env.scene.num-envs 1024 \
   --agent.logger tensorboard \
@@ -155,7 +135,7 @@ uv run go2-train-paper-amp-student \
 
 教师使用从现有OCS2数据构建的30秒方向Trot加1.6秒稳定站立集合
 `logs/amp/go2_paper_reference`；站立参考约占5.1%，保留5%严格零指令，
-零指令也参与AMP风格学习。普通AMP仍使用`logs/amp/go2_reference`。
+零指令也参与AMP风格学习。普通AMP仍使用`src/go2_tasks/assets/go2_reference`。
 论文教师的判别器严格采用论文状态与网络：单帧31维、相邻两帧62维输入，
 `62 -> 1024 -> 512 -> 1`，隐藏层使用ELU、输出层使用线性单元。
 学生训练不再
@@ -195,6 +175,39 @@ Rough AMP 教师的命令范围会在 0、3500、6000 轮分阶段扩大，并�
 达到完整的 `vx ±1.0 m/s、vy ±0.6 m/s、wz ±1.0 rad/s`。这是因为当前 AMP
 判别器输入包含机身速度，而 OCS2 数据的实测速率低于文件名中的手柄输入值。
 
+## 查看训练曲线
+
+默认日志后端是 Weights & Biases，训练启动时会打印 run 链接。需要本地曲线时改用
+TensorBoard：
+
+```bash
+uv run train Mjlab-Velocity-Flat-Unitree-As2W --env.scene.num-envs 4096 \
+  --agent.logger tensorboard --agent.upload-model False
+
+uv run tensorboard --logdir logs/rsl_rl
+```
+
+事件文件写在 `logs/rsl_rl/<experiment_name>/<timestamp>/events.out.tfevents.*`；
+As2-W 的实验名是 `as2w_flat_velocity`、`as2w_rough_velocity` 和 `as2w_rough_him`，也可以只打开一个：
+
+```bash
+uv run tensorboard --logdir logs/rsl_rl/as2w_flat_velocity
+```
+
+离线环境使用 W&B 时先 `export WANDB_MODE=offline`，训练结束后用
+`uv run wandb sync <run目录>` 上传。`--agent.logger tensorboard` 与 W&B 二选一。
+
+建议优先看这些曲线：
+
+| 曲线 | 含义 |
+| --- | --- |
+| `Episode_Reward/track_linear_velocity`、`track_angular_velocity` | 速度跟踪奖励，越高越好 |
+| `Metrics/twist/error_vel_xy`、`error_vel_yaw` | 指令误差指标，越低越好 |
+| `Episode_Reward/upright`、`pose`、`body_ang_vel`、`base_lin_vel_z`、`action_rate_l2` | 姿态、抖动与动作平滑 |
+| `Episode_Metrics/base_height_m`、`base_tilt_deg` | 机身高度与倾角，用于排查“姿势奇怪” |
+| `Episode_Metrics/four_wheel_support_fraction`、`nonwheel_contact_fraction`、`leg_power_W` | 四轮支撑率、非轮触地、腿部机械功率 |
+| `Loss/value`、`Loss/surrogate`、`Policy/mean_std` | 训练稳定性与探索强度 |
+
 ## Go2 任务
 
 Go2 任务位于 `src/go2_tasks/`，使用用户提供的 `go2_description` 自包含 MJCF，
@@ -213,7 +226,7 @@ Go2 任务位于 `src/go2_tasks/`，使用用户提供的 `go2_description` 自�
   在独立 MuJoCo 引擎中验证 48 维 Flat 策略。
 
 框架自带的 `train` / `play` 等命令也一并安装，并通过 `mjlab.tasks` 入口点
-自动加载 `go1` 与 `go2` 两个任务包，因此也能直接使用：
+自动加载 `go1`、`go2` 和 `as2w` 三个任务包，因此也能直接使用：
 
 ```bash
 uv run train Mjlab-Velocity-Rough-Unitree-Go1 --env.scene.num-envs 1024
@@ -230,138 +243,10 @@ uv run train Mjlab-Velocity-Rough-Unitree-Go1 --env.scene.num-envs 1024
 
 ## Go1 RMA 两阶段训练
 
-RMA 先训练能读取仿真特权参数的 teacher，再冻结 teacher，用最近 50 帧
-本体感觉观测训练 adaptation module。teacher 的策略输入由 48 维本体感觉和
-8 维环境 latent 组成，输出 12 维关节动作；adaptation module 根据历史观测
-预测同一个 8 维 latent。
+先用 `go1-train-rma teacher` 训练教师，再用 `go1-train-rma adaptation` 从 50 帧历史
+预测教师的 8 维环境隐变量。回放时需要配套的教师和适应模块检查点。
 
-### 1. 快速检查
-
-首次运行前先确认命令已安装：
-
-```bash
-uv sync --locked
-uv run go1-train-rma --help
-```
-
-可以用单环境、单次迭代检查完整训练链路。以下命令仅用于确认程序能运行，
-生成的 checkpoint 没有实际控制效果：
-
-```bash
-uv run go1-train-rma teacher \
-  --num-envs 1 \
-  --iterations 1 \
-  --steps 2 \
-  --output /tmp/go1-rma-smoke
-
-uv run go1-train-rma adaptation \
-  --checkpoint /tmp/go1-rma-smoke/model_0.pt \
-  --num-envs 1 \
-  --iterations 1 \
-  --steps 2 \
-  --output /tmp/go1-rma-smoke/adaptation
-```
-
-### 2. 训练 teacher
-
-```bash
-uv run go1-train-rma teacher \
-  --num-envs 128 \
-  --iterations 10000 \
-  --steps 32
-```
-
-teacher 在崎岖地形上用 PPO 训练。18 维特权信息包括载荷质量、质心偏移、
-12 个电机增益比例、足端摩擦和局部足端离地高度。默认输出目录为：
-
-```text
-logs/rsl_rl/go1_rma/YYYY-MM-DD_HH-MM-SS/
-├── model_0.pt
-├── model_50.pt
-├── ...
-└── model_*.pt
-```
-
-训练规模可按显存调整。显存不足时先减小 `--num-envs`；`--steps` 是每次 PPO
-更新前每个环境收集的控制步数。默认设备是检测到 CUDA 时使用 `cuda:0`，
-否则使用 CPU，也可显式传入 `--device cuda:1` 或 `--device cpu`。通过
-`--output PATH` 可以指定 teacher 输出目录。
-
-### 3. 训练 adaptation module
-
-选择一个训练完成的 teacher checkpoint：
-
-```bash
-uv run go1-train-rma adaptation \
-  --checkpoint logs/rsl_rl/go1_rma/YOUR_RUN/model_9999.pt \
-  --num-envs 128 \
-  --iterations 1000 \
-  --steps 32
-```
-
-这一阶段冻结 teacher 策略和特权 encoder，使用 adaptation module 预测 teacher
-的环境 latent，并用预测结果控制采样。默认每 50 次迭代保存一次，输出到所选
-teacher 旁边的 `adaptation/` 目录：
-
-```text
-logs/rsl_rl/go1_rma/YOUR_RUN/
-├── model_9999.pt
-└── adaptation/
-    ├── adapter_50.pt
-    ├── adapter_100.pt
-    └── adapter_1000.pt
-```
-
-adapter checkpoint 会记录对应 teacher 的路径、48 维观测约定和 50 帧历史
-长度。`--checkpoint` 在 adaptation 阶段是必需参数；`--output PATH` 可覆盖
-默认的 adaptation 输出目录。
-
-### 4. 在 sim2sim 中验证
-
-先进行无窗口测试：
-
-```bash
-uv run python sim2sim/go1_sim.py \
-  --teacher logs/rsl_rl/go1_rma/YOUR_RUN/model_9999.pt \
-  --adapter logs/rsl_rl/go1_rma/YOUR_RUN/adaptation/adapter_1000.pt \
-  --terrain rough \
-  --headless \
-  --steps 2000 \
-  --command 0.3 0 0
-```
-
-需要交互查看时去掉 `--headless` 和 `--steps`：
-
-```bash
-uv run python sim2sim/go1_sim.py \
-  --teacher logs/rsl_rl/go1_rma/YOUR_RUN/model_9999.pt \
-  --adapter logs/rsl_rl/go1_rma/YOUR_RUN/adaptation/adapter_1000.pt \
-  --terrain rough
-```
-
-可选地形为 `flat`、`rough`、`stairs`、`rl_sar` 和 `go2_rough`（训练地形导出，
-三个脚本通用，细节见 [`sim2sim/README.md`](sim2sim/README.md)）。窗口中按 `1` 启用策略、
-`0` 进入被动站立、`R` 重置；`W/S`、`A/D`、`Q/E` 分别控制前后、横向和
-转向，空格清零速度命令。`--terrain-seed N` 可改变随机崎岖地形；没有手柄时
-可传入 `--joystick ''`。
-
-teacher 与 adapter 必须来自同一训练组合；加载器会检查 adapter 记录的 teacher
-文件名以及观测和历史长度。短冒烟训练生成的 checkpoint 只用于检查接口，
-不能用来判断步态质量，更不能直接用于真机。
-
-### 参数速查
-
-| 参数 | 默认值 | 作用 |
-| --- | --- | --- |
-| `stage` | 必填 | `teacher` 或 `adaptation` |
-| `--num-envs` | `128` | 并行仿真环境数量 |
-| `--iterations` | teacher `10000`；adaptation `1000` | 训练迭代次数 |
-| `--steps` | `32` | 每次迭代、每个环境采集的控制步数 |
-| `--checkpoint` | 无 | adaptation 使用的 teacher checkpoint |
-| `--output` | 自动生成 | 覆盖 checkpoint 输出目录 |
-| `--device` | 自动选择 | 例如 `cuda:0`、`cuda:1` 或 `cpu` |
-
-实现细节和与原论文的差异见 [`docs/rma.md`](docs/rma.md)。
+[快速检查、训练命令、参数和 sim2sim 验证](docs/tasks/go1_rma.md#训练) · [方法与论文差异](docs/rma.md)
 
 ## Go1 CTS 评估
 
@@ -374,24 +259,11 @@ uv run go1-eval-cts /path/to/model_5000.pt --vx 0.5 --seconds 5
 
 ## 测试
 
-测试范围、Warp 缓存与系统 pytest 插件的处理方法见
+在仓库根目录运行训练和独立仿真两套测试。分开运行的方法、Warp 缓存和 ROS 插件处理见
 [测试说明](tests/README.md)。
 
 ```bash
-uv run pytest
-```
-
-若系统 ROS 的 pytest 插件自动加载并报缺少 `lark`，可运行
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run pytest`。
-
-`tests/test_go1_constants.py` 校验 Go1 资产参数，`tests/test_go1_rma.py`、
-`tests/test_go1_cts.py` 与 `tests/test_go1_mob.py` 校验任务配置与算法契约，
-`tests/test_go2_tasks.py` 校验 Go2 资产、关节顺序、力矩限制、任务注册与环境
-接口，`tests/test_training_logging.py` 校验训练日志依赖的兼容性。
-sim2sim 的场景和推理接口（包括 Go2 部署常量与训练资产的一致性）可运行：
-
-```bash
-PYTHONPATH=sim2sim uv run python -m unittest discover -s sim2sim/tests
+uv run python -m pytest -q
 ```
 
 ## sim2sim
@@ -449,6 +321,7 @@ uv run python sim2sim/go2_sim.py \
   主体采用 Apache-2.0；其中 3 个源文件保留了 Isaac Lab 的 BSD-3-Clause
   声明，许可文本见 [mjlab Apache 许可](framework/mjlab/LICENSE) 与
   [Isaac Lab BSD 许可](framework/mjlab/LICENSES/BSD-3-Clause.txt)；
+- As2-W 模型保留[上游许可](src/as2w_tasks/assets/LICENSE)。
 - `sim2sim/terrain_assets/` 中的 rl_sar 场景资源保留
   [上游许可](sim2sim/terrain_assets/RL_SAR_LICENSE)。
 

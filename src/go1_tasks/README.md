@@ -6,7 +6,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| [env_cfgs.py](env_cfgs.py) | Rough、Flat、MoB、AMP、CTS 环境配置 |
+| [env_cfgs/](env_cfgs/__init__.py) | [Rough 和 Flat](env_cfgs/base.py)、[MoB](env_cfgs/mob.py)、[AMP](env_cfgs/amp.py)、[CTS](env_cfgs/cts.py) 的环境配置 |
 | [rl_cfg.py](rl_cfg.py) | PPO、AMP、CTS 的训练器配置 |
 | [rma.py](rma.py)、[rma_cfg.py](rma_cfg.py)、[train_rma.py](train_rma.py) | RMA 网络、特权信息与两阶段训练 |
 | [mob.py](mob.py)、[mob_curriculum.py](mob_curriculum.py)、[mob_runner.py](mob_runner.py) | 行为命令、课程和 MoB 训练器 |

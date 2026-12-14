@@ -10,6 +10,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from go1_tasks.amp_data import AmpMotionDataset, REQUIRED_FIELDS, RESET_FIELDS
+from go2_tasks.env_cfgs import GO2_AMP_REFERENCE_PATH
 from go2_tasks.robots.go2 import get_spec
 
 
@@ -23,8 +24,7 @@ FEET = ("FR", "FL", "RR", "RL")
 
 def main() -> None:
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument("path", type=Path, nargs="?",
-                      default=Path("logs/amp/go2_reference"))
+  parser.add_argument("path", type=Path, nargs="?", default=Path(GO2_AMP_REFERENCE_PATH))
   parser.add_argument("--allow-partial", action="store_true")
   parser.add_argument("--expected-seconds", type=float, default=4.5)
   parser.add_argument("--stand-seconds", type=float, default=None,

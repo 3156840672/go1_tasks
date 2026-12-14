@@ -172,14 +172,16 @@ class HeadlessResultTests(unittest.TestCase):
     result = HeadlessResult(100, 0.5, (0.4, 0.0, -0.1))
     self.assertEqual(
       result.format((0.5, 0.0, 0.0)),
-      "Completed 100 steps; height=0.500 m; mean vx/vy/wz=+0.400/+0.000/-0.100; "
-      "abs error=0.100/0.000/0.100",
+      "Completed 100 steps; height=0.500 m; "
+      "cmd vx/vy/wz=+0.500/+0.000/+0.000; "
+      "mean vx/vy/wz=+0.400/+0.000/-0.100; abs error=0.100/0.000/0.100",
     )
 
   def test_missing_velocity_keeps_the_height_only_line(self):
     self.assertEqual(
       HeadlessResult(60, 0.266, None).format((0.0, 0.0, 0.0)),
-      "Completed 60 steps; height=0.266 m",
+      "Completed 60 steps; height=0.266 m; "
+      "cmd vx/vy/wz=+0.000/+0.000/+0.000",
     )
 
 

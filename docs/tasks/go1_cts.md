@@ -10,7 +10,7 @@ critic 观测（高度扫描、足端接触力等特权信息）学出 32 维隐
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go1-Velocity-CTS`（历史 ID `Mjlab-Velocity-CTS-Unitree-Go1`，本机两者都已注册） |
-| 环境配置 | `src/go1_tasks/env_cfgs.py::unitree_go1_cts_env_cfg` |
+| 环境配置 | `src/go1_tasks/env_cfgs/cts.py::unitree_go1_cts_env_cfg` |
 | Runner | `VelocityOnPolicyRunner` + `go1_tasks.cts.CTSPPO`，actor 类为 `go1_tasks.cts.CTSActor` |
 | 检查点目录 | `logs/rsl_rl/go1_cts/<run>/`（`experiment_name=go1_cts`，`save_interval=100`） |
 
@@ -116,6 +116,6 @@ uv run python sim2sim/go1_sim.py \
 ## 参考
 
 - [`docs/cts.md`](../cts.md)（观测布局、奖励逐项解释、实测与调参）
-- [`sim2sim/README.md`](../../sim2sim/README.md)（`--cts` 的 ONNX/`.pt` 契约与历史布局）
+- [`sim2sim/README.md`](../../sim2sim/README.md)（`--cts` 的运行命令与地形参数）
 - 论文：Wang et al., *Concurrent Teacher-Student Framework for Agile Quadrupedal Locomotion*, 2024 — <https://arxiv.org/abs/2405.10830>
 - [相邻任务：Go1 崎岖地形](go1_rough.md)、[Go1 RMA](go1_rma.md)

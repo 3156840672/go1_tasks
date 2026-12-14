@@ -29,7 +29,8 @@ _VELOCITY = slice(PROPRIO_DIM, PROPRIO_DIM + VELOCITY_DIM)
 
 @dataclass
 class DreamWaQPpoCfg(RslRlPpoAlgorithmCfg):
-  cenet_beta: float = 0.5
+  cenet_beta: float = 0.02
+  cenet_beta_warmup: int = 200
   cenet_learning_rate: float = 1e-3
   cenet_epochs: int = 4
   cenet_batch_size: int = 1024
@@ -70,14 +71,9 @@ class CENet(nn.Module):
     # values. Use Eq. (1) for the next-frame reconstruction target.
     self.decoder = MLP(CONTEXT_DIM, PROPRIO_DIM, (64, 128), "elu")
 
-  def forward(
-    self, history: torch.Tensor, sample_context: bool = False
-  ) -> tuple[torch.Tensor, torch.Tensor]:
+  def forward(self, history: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     hidden = F.elu(self.encoder(history))
-    context = self.mean(hidden)
-    if sample_context:
-      context = self._sample(context, self.log_variance(hidden).clamp(-10.0, 5.0))
-    return self.velocity(hidden), context
+    return self.velocity(hidden), self.mean(hidden)
 
   @staticmethod
   def _sample(mean: torch.Tensor, log_variance: torch.Tensor) -> torch.Tensor:
@@ -122,9 +118,9 @@ class DreamWaQActor(MLPModel):
     return FEATURE_DIM
 
   @torch.no_grad()
-  def features(self, history: torch.Tensor, sample_context: bool = False) -> torch.Tensor:
+  def features(self, history: torch.Tensor) -> torch.Tensor:
     frames = self.frame_norm(frame_major(history))
-    velocity, context = self.cenet(frames.flatten(1), sample_context)
+    velocity, context = self.cenet(frames.flatten(1))
     return torch.cat((frames[:, -1], velocity, context), dim=-1)
 
   def get_latent(self, obs: TensorDict, masks=None, hidden_state=None) -> torch.Tensor:
@@ -174,7 +170,8 @@ class DreamWaQPPO(PPO):
   def __init__(
     self,
     *args,
-    cenet_beta: float = 0.5,
+    cenet_beta: float = DreamWaQPpoCfg.cenet_beta,
+    cenet_beta_warmup: int = DreamWaQPpoCfg.cenet_beta_warmup,
     cenet_learning_rate: float = 1e-3,
     cenet_epochs: int = 4,
     cenet_batch_size: int = 1024,
@@ -186,9 +183,14 @@ class DreamWaQPPO(PPO):
       raise ValueError("DreamWaQ currently supports single-device training")
     if self.symmetry is not None:
       raise ValueError("DreamWaQ caches policy features and needs task-specific symmetry")
-    if cenet_beta < 0 or min(cenet_learning_rate, cenet_epochs, cenet_batch_size) <= 0:
+    if (
+      not 0 <= cenet_beta < float("inf") or cenet_beta_warmup < 0
+      or min(cenet_learning_rate, cenet_epochs, cenet_batch_size) <= 0
+    ):
       raise ValueError("Invalid DreamWaQ CENet hyperparameters")
     self.cenet_beta = cenet_beta
+    self.cenet_beta_warmup = cenet_beta_warmup
+    self.cenet_updates = 0
     self.cenet_epochs = cenet_epochs
     self.cenet_batch_size = cenet_batch_size
     self.ada_boot = ada_boot
@@ -207,7 +209,7 @@ class DreamWaQPPO(PPO):
     self.completed_episodes = torch.zeros(*shape, dtype=torch.bool, device=self.device)
 
   def act(self, obs: TensorDict) -> torch.Tensor:
-    features = self.actor.features(obs["actor"], sample_context=True)
+    features = self.actor.features(obs["actor"])
     if self.ada_boot:
       draws = torch.rand(features.shape[0], 1, device=self.device)
       use_estimate = draws < self.boot_probability
@@ -243,6 +245,10 @@ class DreamWaQPPO(PPO):
     successor = self.next_frames[:steps].flatten(0, 1)[~dones]
     sums = torch.zeros(3, device=self.device)
     count = frames.shape[0]
+    beta = self.cenet_beta
+    if self.cenet_beta_warmup:
+      beta *= min(self.cenet_updates / self.cenet_beta_warmup, 1.0)
+    context_std = 0.0
     if count:
       normalizer = self.actor.frame_norm
       with torch.no_grad():
@@ -257,15 +263,22 @@ class DreamWaQPPO(PPO):
           )
           velocity_mse, reconstruction_mse, kl = terms
           self.cenet_optimizer.zero_grad(set_to_none=True)
-          (velocity_mse + reconstruction_mse + self.cenet_beta * kl).backward()
+          (velocity_mse + reconstruction_mse + beta * kl).backward()
           nn.utils.clip_grad_norm_(self.actor.cenet.parameters(), 1.0)
           self.cenet_optimizer.step()
           sums += torch.stack(terms).detach() * batch.numel()
       sums /= count * self.cenet_epochs
+      self.cenet_updates += 1
+      with torch.no_grad():
+        # The posterior mean is what the actor actually consumes.
+        _, context = self.actor.cenet(history[order[:1024]])
+        context_std = context.std(dim=0, unbiased=False).mean().item()
     velocity_mse, reconstruction_mse, kl = sums.tolist()
     losses["cenet_velocity_mse"] = velocity_mse
     losses["cenet_next_obs_mse"] = reconstruction_mse
     losses["cenet_kl"] = kl
+    losses["cenet_beta"] = beta
+    losses["cenet_context_std"] = context_std
     losses["cenet_valid_transitions"] = float(count)
     return losses
 
@@ -273,6 +286,7 @@ class DreamWaQPPO(PPO):
     return {
       **super().save(),
       "cenet_optimizer_state_dict": self.cenet_optimizer.state_dict(),
+      "cenet_updates": self.cenet_updates,
       "adaboot_probability": self.boot_probability,
     }
 
@@ -280,6 +294,7 @@ class DreamWaQPPO(PPO):
     restored = super().load(loaded_dict, load_cfg, strict)
     if load_cfg is None or load_cfg.get("optimizer"):
       self.cenet_optimizer.load_state_dict(loaded_dict["cenet_optimizer_state_dict"])
+      self.cenet_updates = loaded_dict.get("cenet_updates", 0)
       if self.ada_boot:
         self.boot_probability = loaded_dict["adaboot_probability"]
     return restored

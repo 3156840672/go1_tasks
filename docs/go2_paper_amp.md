@@ -55,7 +55,7 @@ Critic 使用现有 259 维非对称观测。AMP 判别器严格使用论文定�
 `15.82%`。读取器按相邻帧转移均匀抽样，站立占比由时长决定，不是按文件数计算。
 在已有输出上重建可加`--overwrite`；用干净输出目录和`--stand-seconds 0`可重建
 原始30秒Trot-only集合，但不能同时沿用当前包含零命令风格学习的配置。
-原目录`logs/amp/go2_reference`保持不变，继续供普通多步态AMP使用。
+构建脚本只读取 [包内参考动作](../src/go2_tasks/assets/go2_reference/)，普通多步态 AMP 仍使用完整的 17 段数据。
 
 论文只列出 30 维特权状态的类别，没有公开每项在 30 维向量中的精确索引。
 本项目按 Go2 仿真中真实存在并参与随机化的量定义固定的 30 维布局，没有填入
@@ -489,9 +489,9 @@ heading控制，目标heading均匀采样[-pi,pi]。vx固定±1、vy固定±0.6�
 接触占比、对角足接触一致性均落盘。对角一致性=1也可能是四足全站立，必须与
 接触占比和速度一起判断，不能独立作为Trot证明。
 
-后台`go2-paper-amp-repaired-extended.service`再追加800轮诊断训练，结束后自动对
-平地/粗糙地形×seed42/43/44运行评估。运行脚本为
-`tools/continue_validate_go2_paper_amp.py`。新训练目录后缀
+历史实验曾通过后台`go2-paper-amp-repaired-extended.service`追加800轮诊断训练，
+结束后对平地/粗糙地形×seed42/43/44运行评估；其临时编排脚本已清理。
+该次训练目录后缀
 `repaired-validation-extended`；验证在该目录`validation/`。粗糙评估当前使用
 最低难度，不能据此宣称通过高难地形。教师合格前不蒸馏学生。
 
@@ -614,7 +614,7 @@ uv run go2-train Go2-Velocity-Rough-AMP-Teacher \
 
 当前候选配置在原12段、30秒方向Trot之外加入1段1.6秒稳定站立数据，合计
 13段、1580个相邻转移、31.6秒。站立片段取自原始OCS2
-`logs/amp/go2_reference/stand/stand_01.npz`的中间81帧；逐字段核对确认原12段
+`src/go2_tasks/assets/go2_reference/stand/stand_01.npz`的中间81帧；逐字段核对确认原12段
 Trot保持不变。站立比例为80/1580≈5.06%，与5%严格零指令的采样比例接近。
 
 同时将教师的`zero_command_amp_threshold`从0.05改为0，关闭零指令风格屏蔽。

@@ -18,12 +18,12 @@
 | `src/go1_tasks/visualize_amp_reference.py` | 把参考片段渲染成 GIF | MuJoCo 正运动学 + 足端一致性检查 |
 | `src/go1_tasks/amp_data.py` | 特征工程与离线数据集 | 46 维帧、92 维转移、校验、采样 |
 | `src/go1_tasks/amp_events.py` | 从参考帧重置环境 | 早期探索覆盖、软限位裁剪 |
-| `src/go1_tasks/env_cfgs.py` | AMP 任务的环境配置 | `unitree_go1_amp_env_cfg` |
+| `src/go1_tasks/env_cfgs/amp.py` | AMP 任务的环境配置 | `unitree_go1_amp_env_cfg` |
 | `src/go1_tasks/rl_cfg.py` | AMP 的 PPO/判别器超参数 | `AmpPpoAlgorithmCfg` |
 | `src/go1_tasks/amp.py` | AMP 算法本体 | 判别器、归一化、奖励、`AmpPPO` |
 | `src/go1_tasks/eval_amp.py` | 定量评估步态 | 抬脚高度、对角/相邻相关 |
 | `src/go1_tasks/__init__.py` | 任务注册 | `Go1-Velocity-AMP` |
-| `tests/test_go1_amp.py` | 端到端短测试 | 数据流、奖励、保存/恢复 |
+| `tests/go1/test_go1_amp.py` | 端到端短测试 | 数据流、奖励、保存/恢复 |
 
 ---
 
@@ -311,7 +311,7 @@ unitree_go1_mob_env_cfg     # 走路行为：behavior 命令、clock 观测、30
 unitree_go1_amp_env_cfg     # AMP：删掉 behavior/clock，改命令范围，换奖励，加参考重置
 ```
 
-`env_cfgs.py:653` 的核心改动：
+`env_cfgs/amp.py::unitree_go1_amp_env_cfg` 的核心改动：
 
 ```python
 cfg.commands.pop("behavior")
@@ -338,7 +338,7 @@ twist.rel_standing_envs = 0.0
 
 ### 5.3 奖励集
 
-只保留 5 项，权重在 `env_cfgs.py:691`：
+只保留 5 项，权重在 `env_cfgs/amp.py`：
 
 | 奖励 | 权重 | 作用 |
 | --- | ---: | --- |
@@ -859,7 +859,7 @@ uv run --no-sync python -m go1_tasks.collect_mob_amp \
 | 在线特征 | `amp_data.py:84` |
 | 数据集与配对 | `amp_data.py:113` |
 | 重置事件 | `amp_events.py:13` |
-| AMP 环境配置 | `env_cfgs.py:653` |
+| AMP 环境配置 | `env_cfgs/amp.py::unitree_go1_amp_env_cfg` |
 | AMP 超参数 | `rl_cfg.py:20` |
 | 判别器 | `amp.py:19` |
 | 梯度惩罚 | `amp.py:43` |
@@ -872,7 +872,7 @@ uv run --no-sync python -m go1_tasks.collect_mob_amp \
 | 保存/恢复 | `amp.py:353` |
 | 定量评估 | `eval_amp.py:22` |
 | 参考动作可视化 | `visualize_amp_reference.py:37` |
-| 端到端测试 | `tests/test_go1_amp.py:42` |
+| 端到端测试 | `tests/go1/test_go1_amp.py::test_amp_task_and_update` |
 
 ---
 

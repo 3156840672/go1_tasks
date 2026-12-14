@@ -113,6 +113,8 @@ def main() -> None:
     follow_distance=args.follow_distance,
     lookat=(0.0, 0.0, 0.3),
     joystick_path=args.joystick,
+    joystick_reset_button=args.joystick_reset_button,
+    joystick_debug=args.joystick_debug,
     banner=BANNER,
   )
 

@@ -11,7 +11,7 @@ Go1 的崎岖地形速度跟踪基线：本体观测外加机身自带 raycast �
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go1-Velocity-Rough`（历史 ID `Mjlab-Velocity-Rough-Unitree-Go1`，本机两者都已注册） |
-| 环境配置 | `src/go1_tasks/env_cfgs.py::unitree_go1_rough_env_cfg` |
+| 环境配置 | `src/go1_tasks/env_cfgs/base.py::unitree_go1_rough_env_cfg` |
 | Runner | `VelocityOnPolicyRunner`，算法为 rsl-rl 的 `PPO` |
 | 检查点目录 | `logs/rsl_rl/go1_velocity/<run>/`（与 flat 共用 `experiment_name`，靠 run 名区分） |
 

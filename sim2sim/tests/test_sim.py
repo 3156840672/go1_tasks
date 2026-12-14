@@ -1,6 +1,8 @@
 import tempfile
 import unittest
+from array import array
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -108,6 +110,63 @@ class SimTests(unittest.TestCase):
       try:
         self.assertEqual(js.poll(), {0})
         np.testing.assert_allclose(js.command(), [0.5, 0.0, 0.0])
+      finally:
+        js.close()
+
+  def test_joystick_uses_device_button_codes_for_x(self):
+    import struct
+
+    with tempfile.TemporaryDirectory() as directory:
+      path = Path(directory) / "js0"
+      # This device reports NORTH before WEST, so X is raw button 3.
+      path.write_bytes(struct.pack("IhBB", 0, 1, 1, 3))
+
+      def button_map(_fd, request, buffer, _mutate):
+        if request & 0xff == 0x34:
+          buffer[:6] = array("H", (0x130, 0x131, 0x133, 0x134, 0x136, 0x137))
+        else:
+          buffer[:15] = b"Generic Gamepad"
+
+      with mock.patch("fcntl.ioctl", side_effect=button_map):
+        js = Joystick(str(path))
+      try:
+        self.assertEqual(js.poll(), {2})
+        self.assertEqual(js.buttons, {2})
+      finally:
+        js.close()
+
+  def test_xbox_button_codes_keep_x_on_north(self):
+    import struct
+
+    with tempfile.TemporaryDirectory() as directory:
+      path = Path(directory) / "js0"
+      path.write_bytes(struct.pack("IhBB", 0, 1, 1, 2))
+
+      def button_map(_fd, request, buffer, _mutate):
+        if request & 0xff == 0x34:
+          buffer[:6] = array("H", (0x130, 0x131, 0x133, 0x134, 0x136, 0x137))
+        else:
+          buffer[:15] = b"Xbox Controller"
+
+      with mock.patch("fcntl.ioctl", side_effect=button_map):
+        js = Joystick(str(path))
+      try:
+        self.assertEqual(js.poll(), {2})
+      finally:
+        js.close()
+
+  def test_reset_button_override_preserves_other_buttons(self):
+    import struct
+
+    with tempfile.TemporaryDirectory() as directory:
+      path = Path(directory) / "js0"
+      path.write_bytes(
+        struct.pack("IhBB", 0, 1, 1, 0)
+        + struct.pack("IhBB", 1, 1, 1, 3)
+      )
+      js = Joystick(str(path), reset_button=3)
+      try:
+        self.assertEqual(js.poll(), {0, 2})
       finally:
         js.close()
 

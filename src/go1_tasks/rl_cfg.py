@@ -1,8 +1,9 @@
 """RL configuration for Unitree Go1 velocity task."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from mjlab.rl import (
+  RslRlBaseRunnerCfg,
   RslRlModelCfg,
   RslRlOnPolicyRunnerCfg,
   RslRlPpoAlgorithmCfg,
@@ -103,3 +104,30 @@ def unitree_go1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     num_steps_per_env=24,
     max_iterations=10_000,
   )
+
+
+def mob_rl_cfg() -> RslRlBaseRunnerCfg:
+  """RL configuration for the behavior-conditioned Go1 task."""
+  cfg = unitree_go1_ppo_runner_cfg()
+  cfg.experiment_name = "go1_mob"
+  return cfg
+
+
+def cts_rl_cfg() -> RslRlBaseRunnerCfg:
+  """RL configuration for the concurrent teacher-student Go1 task."""
+  cfg = unitree_go1_ppo_runner_cfg()
+  cfg.experiment_name = "go1_cts"
+  cfg.save_interval = 100
+  cfg.actor.class_name = "go1_tasks.cts.CTSActor"
+  cfg.algorithm = CtsPpoAlgorithmCfg(**asdict(cfg.algorithm))
+  cfg.algorithm.class_name = "go1_tasks.cts.CTSPPO"
+  return cfg
+
+
+def amp_rl_cfg() -> RslRlBaseRunnerCfg:
+  """PPO and discriminator configuration for MoB-reference AMP."""
+  cfg = unitree_go1_ppo_runner_cfg()
+  cfg.experiment_name = "go1_amp"
+  cfg.algorithm = AmpPpoAlgorithmCfg(**asdict(cfg.algorithm))
+  cfg.algorithm.class_name = "go1_tasks.amp.AmpPPO"
+  return cfg

@@ -10,7 +10,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-AMP` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_amp_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/amp.py::unitree_go2_amp_env_cfg` |
 | Runner | `VelocityOnPolicyRunner` + `go1_tasks.amp.AmpPPO` |
 | 检查点目录 | `logs/rsl_rl/go2_amp/<run>/`，仓库里有 `2026-10-30_12-02-41`（最新 `model_2650.pt`） |
 
@@ -55,7 +55,7 @@ uv run go2-train Go2-Velocity-AMP \
 
 AMP 部分：
 
-- 参考动作 `GO2_AMP_REFERENCE_PATH = logs/amp/go2_reference`，递归读取 11 个类别共
+- 参考动作 `GO2_AMP_REFERENCE_PATH = src/go2_tasks/assets/go2_reference`，递归读取 11 个类别共
   17 段 OCS2 片段（Trot、Flying Trot、Pace、两种 walk、左右转、左右横移、后退、
   站立），50 Hz；`docs/go2.md` 记录启动日志为 `17 clips, 3825 transitions`。
 - 判别器输入是相邻两帧 46 维扩展状态（相对地形高度 1、投影重力 3、机体系线速度 3、
@@ -110,7 +110,7 @@ uv run python sim2sim/go2_sim.py \
 - 判别器显式看到机身线速度，参考分布外的高速/复合指令会更容易被判定为“假”，
   风格奖励随速度升高而减弱。
 - sim2sim 里偏航是弱项：同一场景 AMP 检查点的 `wz` 只有 `+0.013`（指令 0.5），
-  见 [`sim2sim/README.md`](../../sim2sim/README.md)，主要差距在独立引擎的执行器与
+  本任务的 sim2sim 实测见上文，主要差距在独立引擎的执行器与
   摩擦标定。
 - 参考动作目录必须只放 Go2 片段（读取器递归加载所有 `.npz`）；风格奖励不等于步态
   验收，判别器输出饱和时策略可能仍能走，但不像参考 Trot。

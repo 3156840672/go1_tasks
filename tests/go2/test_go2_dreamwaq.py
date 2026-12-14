@@ -15,7 +15,37 @@ from go2_tasks.dreamwaq import (
 )
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 from mjlab.rl.exporter_utils import attach_metadata_to_onnx
-from sim2sim.quadruped_sim.robots.go2 import Go2Simulator
+from quadruped_sim.robots.go2 import Go2Simulator
+
+
+def test_dreamwaq_foot_obs_extends_only_critic() -> None:
+  baseline_id = TASK_IDS["dreamwaq"]
+  foot_obs_id = TASK_IDS["dreamwaq_foot_obs"]
+  for play in (False, True):
+    baseline = load_env_cfg(baseline_id, play=play)
+    variant = load_env_cfg(foot_obs_id, play=play)
+    rough = load_env_cfg(TASK_IDS["rough"], play=play)
+    assert baseline.observations["actor"] == variant.observations["actor"]
+    assert baseline.events == variant.events
+    baseline_critic = baseline.observations["critic"].terms
+    variant_critic = variant.observations["critic"].terms
+    foot_terms = ("foot_contact", "foot_height", "foot_contact_forces", "foot_air_time")
+    dynamics_terms = ("foot_sliding_friction", "base_com_offset")
+    assert tuple(variant_critic) == (*baseline_critic, *foot_terms, *dynamics_terms)
+    assert all(variant_critic[name] == term for name, term in baseline_critic.items())
+    for name in foot_terms:
+      assert variant_critic[name] == rough.observations["critic"].terms[name]
+    for obs_name, event_name in zip(dynamics_terms, ("foot_friction_slide", "base_com")):
+      assert (
+        variant_critic[obs_name].params["asset_cfg"]
+        == baseline.events[event_name].params["asset_cfg"]
+      )
+
+  baseline_cfg = asdict(load_rl_cfg(baseline_id))
+  variant_cfg = asdict(load_rl_cfg(foot_obs_id))
+  assert baseline_cfg.pop("experiment_name") == "go2_dreamwaq"
+  assert variant_cfg.pop("experiment_name") == "go2_dreamwaq_foot_obs"
+  assert variant_cfg == baseline_cfg
 
 
 def _history(frames):
@@ -51,6 +81,7 @@ def test_dreamwaq_actor_uses_true_velocity_only_at_rollout_when_scheduled():
     algorithm.act(obs)
     cached = actor.get_latent(algorithm.transition.observations)
     torch.testing.assert_close(cached[:, 45:48], obs["critic"][:, 45:48])
+    torch.testing.assert_close(cached[:, 48:], estimated[:, 48:])
     assert not torch.allclose(cached[:, 45:48], estimated[:, 45:48])
     assert "dreamwaq_policy_features" not in obs
     torch.testing.assert_close(algorithm.transition.observations["critic"], obs["critic"])
@@ -76,6 +107,18 @@ def test_dreamwaq_actor_uses_true_velocity_only_at_rollout_when_scheduled():
   assert abs(loss["adaboot_probability"] - expected_probability) < 1e-6
   assert actor.frame_norm.count.item() == 2
   assert algorithm.cenet_optimizer.state
+  assert loss["cenet_beta"] == 0.0
+  assert loss["cenet_context_std"] > 0
+  assert algorithm.cenet_updates == 1
+
+  snapshot = algorithm.save()
+  algorithm.cenet_updates = 0
+  algorithm.load(snapshot, {"optimizer": True}, strict=True)
+  assert algorithm.cenet_updates == 1
+  algorithm.load({k: v for k, v in snapshot.items() if k != "cenet_updates"},
+                 {"optimizer": True}, strict=True)
+  assert algorithm.cenet_updates == 0
+  algorithm.load(snapshot, {"optimizer": True}, strict=True)
 
   algorithm.partial_episode.fill_(True)
   with torch.inference_mode():
@@ -84,7 +127,10 @@ def test_dreamwaq_actor_uses_true_velocity_only_at_rollout_when_scheduled():
     algorithm.act(successor)
     algorithm.process_env_step(following, torch.tensor([2.0, 2.0]), torch.ones(2), {})
     algorithm.compute_returns(following)
-  assert algorithm.update()["adaboot_probability"] == 1.0
+  next_losses = algorithm.update()
+  assert next_losses["adaboot_probability"] == 1.0
+  assert next_losses["cenet_beta"] == algorithm.cenet_beta / algorithm.cenet_beta_warmup
+  assert algorithm.cenet_updates == 1
 
 
 def test_dreamwaq_history_and_exports_match_actor(tmp_path):

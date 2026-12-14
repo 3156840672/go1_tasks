@@ -6,6 +6,7 @@ The interactive paths import ``glfw``/``mujoco.viewer`` lazily so that
 
 from __future__ import annotations
 
+import sys
 import time
 from collections.abc import Callable, Sequence
 
@@ -110,9 +111,13 @@ def run_viewer(
   lookat: Sequence[float] = (0.0, 0.0, 0.25),
   distance: float = 1.8,
   joystick_path: str = "/dev/input/js0",
+  joystick_reset_button: int | None = None,
+  joystick_debug: bool = False,
   command_scale: Sequence[float] | None = None,
   decimation: int = DECIMATION,
   banner: Sequence[str] = (),
+  telemetry: Callable[[], str] | None = None,
+  telemetry_interval_s: float = 0.1,
 ) -> None:
   """Run the interactive viewer loop until it is closed.
 
@@ -134,7 +139,9 @@ def run_viewer(
       print(command.describe())
 
   scale = command_scale if command_scale is not None else command.limits
-  joystick = Joystick(joystick_path)
+  joystick = Joystick(
+    joystick_path, reset_button=joystick_reset_button, debug=joystick_debug
+  )
   step = 0
   try:
     with mujoco.viewer.launch_passive(
@@ -149,12 +156,24 @@ def run_viewer(
         lookat=lookat,
         distance=distance,
       )
+      # The viewer's Reset button calls mj_resetData directly.  That puts the
+      # free joint at model.qpos0 (the world origin), which can be inside an
+      # exported terrain patch, and leaves policy history/targets untouched.
+      # Detect the simulation clock moving backwards and use the runner's
+      # reset instead so it restores the selected spawn and policy state.
+      previous_time = float(sim.data.time)
+      next_telemetry = time.monotonic()
       while viewer.is_running():
         start = time.monotonic()
+        if sim.data.time < previous_time:
+          sim.reset()
+          step = 0
+          previous_time = float(sim.data.time)
         buttons = joystick.poll()
         if gamepad is not None:
           if gamepad(buttons, joystick.hat_pressed):
             step = 0
+            previous_time = float(sim.data.time)
         else:
           if 0 in buttons:
             sim.set_active(True)
@@ -163,6 +182,7 @@ def run_viewer(
           if 2 in buttons:
             sim.reset()
             step = 0
+            previous_time = float(sim.data.time)
         joystick_command = joystick.command(tuple(scale))
         sim.command[:] = (
           joystick_command
@@ -172,10 +192,32 @@ def run_viewer(
         if step % decimation == 0:
           sim.policy_step()
         sim.physics_step()
+        reset_after_step = False
+        # A UI reset may have happened between the check above and mj_step.
+        if sim.data.time <= previous_time:
+          sim.reset()
+          reset_after_step = True
         if camera == "chase":
           viewer.cam.azimuth = chase_azimuth(sim.data.qpos[3:7])
+        physics_time = float(sim.data.time)
+        if telemetry is not None and time.monotonic() >= next_telemetry:
+          # Overwrite one status line in place instead of appending lines.
+          text = telemetry()
+          if sys.stdout.isatty():
+            print(f"\r{text}\033[K", end="", flush=True)
+            next_telemetry = time.monotonic() + telemetry_interval_s
+          else:
+            print(text, flush=True)
+            next_telemetry = time.monotonic() + 1.0
         viewer.sync()
-        step += 1
+        if sim.data.time < physics_time:
+          sim.reset()
+          reset_after_step = True
+          viewer.sync()
+        previous_time = float(sim.data.time)
+        step = 0 if reset_after_step else step + 1
         time.sleep(max(0.0, sim.model.opt.timestep - (time.monotonic() - start)))
   finally:
     joystick.close()
+    if telemetry is not None and sys.stdout.isatty():
+      print()

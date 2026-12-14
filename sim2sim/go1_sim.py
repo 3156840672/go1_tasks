@@ -103,6 +103,8 @@ def main() -> None:
     camera=args.camera,
     follow_distance=args.follow_distance,
     joystick_path=args.joystick,
+    joystick_reset_button=args.joystick_reset_button,
+    joystick_debug=args.joystick_debug,
     banner=BANNER,
   )
 

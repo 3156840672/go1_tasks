@@ -44,6 +44,8 @@ def _write_reference_clip(path, robot) -> None:
 @pytest.mark.parametrize("zero_commands", [False, True])
 def test_amp_task_and_update(tmp_path, zero_commands) -> None:
   cfg = load_env_cfg(TASK_IDS["amp"])
+  # With only four samples a random discriminator can clip every reward to zero.
+  cfg.seed = 42
   cfg.scene.num_envs = 2
   cfg.events.pop("push_robot", None)
   cfg.events.pop("amp_reference_state_init")

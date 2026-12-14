@@ -3,12 +3,18 @@
 从仓库根目录运行全部项目测试和独立 MuJoCo 部署测试：
 
 ```bash
-uv run python -m pytest -q tests sim2sim/tests
+uv run python -m pytest -q
 ```
 
-`tests/` 检查任务注册、机器人资产、观测与动作接口、地形课程及训练器约定；
-`sim2sim/tests/` 检查三个入口脚本、独立 MJCF、检查点加载、地形资产、查看器和
-策略历史。后者不需要训练好的检查点或显示器。
+也可以给命令追加下表中的目录，例如 `uv run python -m pytest -q tests/go2`。
+
+| 目录 | 覆盖范围 |
+| --- | --- |
+| [tests/go1/](go1/) | Go1 模型、AMP、CTS、MoB 和 RMA |
+| [tests/go2/](go2/) | Go2 任务注册、参考动作、地形、HIM、DreamWaQ 和论文式 AMP |
+| [tests/as2w/](as2w/) | As2-W 轮足控制、奖励、课程和 HIM |
+| [tests/shared/](shared/) | AMP 数据、跨任务回归和训练日志 |
+| [sim2sim/tests/](../sim2sim/tests/) | 四个仿真入口、独立 MJCF、策略加载、地形资产和查看器 |
 
 部分环境测试首次运行会编译 Warp 内核，需要可写缓存目录。受限制的环境可用：
 

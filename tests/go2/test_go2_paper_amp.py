@@ -9,7 +9,7 @@ from mjlab.tasks.registry import load_env_cfg
 from go1_tasks.amp import AmpDiscriminator
 from go1_tasks.amp_data import PAPER_TRANSITION_DIM
 from go2_tasks import TASK_IDS, unitree_go2_paper_amp_runner_cfg
-from go2_tasks.env_cfgs import GO2_PAPER_AMP_REFERENCE_PATH
+from go2_tasks.env_cfgs import GO2_AMP_REFERENCE_PATH, GO2_PAPER_AMP_REFERENCE_PATH
 from go2_tasks.paper_amp import (
   LSTM_HIDDEN_DIM,
   PaperAmpStudent,
@@ -58,6 +58,11 @@ def test_paper_amp_task_and_runner_contract() -> None:
 def test_paper_amp_environment_dimensions() -> None:
   cfg = load_env_cfg(TASK_IDS["paper_amp_teacher"])
   cfg.scene.num_envs = 1
+  # Exercise the reset with a tracked clip on a fresh checkout. The paper
+  # training dataset is generated separately and excluded from Git.
+  cfg.events["amp_reference_state_init"].params.update(
+    reference_path=f"{GO2_AMP_REFERENCE_PATH}/stand", probability=1.0
+  )
   env = ManagerBasedRlEnv(cfg=cfg, device="cpu")
   try:
     obs, _ = env.reset()

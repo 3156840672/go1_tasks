@@ -19,14 +19,25 @@ jobs:
 
       - name: Smoke import (entry-point auto-load)
         run: |
-          uv run python -c "import mjlab.tasks; from mjlab.tasks.registry import list_tasks; tasks = list_tasks(); assert 'Go1-Velocity-CTS' in tasks; assert 'Mjlab-Velocity-CTS-Unitree-Go1' in tasks; assert 'Go2-Velocity-Flat' in tasks"
-          uv run list-envs --keyword Go
+          uv run python - <<'PY'
+          from mjlab.tasks.registry import list_tasks
+
+          expected = {
+              "Go1-Velocity-CTS",
+              "Mjlab-Velocity-CTS-Unitree-Go1",
+              "Go2-Velocity-Flat",
+              "Mjlab-Velocity-Rough-Unitree-As2W-HIM",
+          }
+          missing = expected.difference(list_tasks())
+          assert not missing, missing
+          PY
+          uv run list-envs
 
       - name: Run tests
         run: uv run python -m pytest -q
 
-      - name: Test sim2sim
+      - name: Smoke test sim2sim without checkpoints
         run: |
-          PYTHONPATH=sim2sim uv run python -m unittest discover -s sim2sim/tests
           uv run python sim2sim/go1_sim.py --headless --steps 100
+          uv run python sim2sim/go1_mob_sim.py --headless --steps 100
           uv run python sim2sim/go2_sim.py --headless --steps 100

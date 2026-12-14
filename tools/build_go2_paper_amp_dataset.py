@@ -21,7 +21,8 @@ TROT_CATEGORIES = (
 def main() -> None:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument(
-    "--source", type=Path, default=Path("logs/amp/go2_reference")
+    "--source", type=Path,
+    default=Path(__file__).resolve().parents[1] / "src/go2_tasks/assets/go2_reference",
   )
   parser.add_argument(
     "--output", type=Path, default=Path("logs/amp/go2_paper_reference")

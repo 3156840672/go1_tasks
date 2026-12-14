@@ -9,7 +9,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-Flat` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_flat_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/base.py::unitree_go2_flat_env_cfg` |
 | Runner | `VelocityOnPolicyRunner`（`mjlab.tasks.velocity.rl`，PPO） |
 | 检查点目录 | `logs/rsl_rl/go2_flat/<run>/`（仓库里没有该目录） |
 

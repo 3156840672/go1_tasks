@@ -20,9 +20,9 @@ uv run go2-train Go2-Velocity-Flat --env.scene.num-envs 1024
 uv run go2-play Go2-Velocity-Flat --checkpoint-file /path/to/model.pt --viewer viser
 ```
 
-Go2提供Rough、Flat、MoB、AMP、Rough AMP、论文式 AMP 教师和 CTS。AMP任务使用
-`logs/amp/go2_reference` 下的全部类别；读取器会递归加载所有 `.npz`，
-因此不能与 Go1 动作混放。
+全部训练任务见 [Go2 任务索引](tasks/README.md#go2)。普通 AMP 和 Rough AMP 直接使用
+[包内的 17 段参考动作](../src/go2_tasks/assets/go2_reference/)。读取器递归加载所有
+`.npz`，因此该目录只存放经过校验的 Go2 片段。
 
 `Go2-Velocity-Rough` 是盲策略：actor 只吃 45 维本体观测（机体系角速度、投影重力、
 关节角、关节角速度、上一步动作、速度指令），不含机身线速度和 187 维地形扫描；
@@ -85,23 +85,24 @@ source /home/yue/Desktop/go2_ocs2_ws/verified_humble_ws/env.sh
   logs/amp/go2_ocs2_raw/<name> logs/amp/go2_ocs2_raw/<name>_raw.npz
 MPLCONFIGDIR=/tmp/mplcache .venv/bin/python tools/convert_go2_ocs2_amp.py \
   logs/amp/go2_ocs2_raw/<name>_raw.npz \
-  logs/amp/go2_reference/<category>/<name>.npz --max-seconds 4.5
+  logs/amp/go2_converted/<category>/<name>.npz --max-seconds 4.5
 ```
 
 转换器要求关节顺序与 Go2 MJCF 一致（`FL, FR, RL, RR`），用 MuJoCo 正运动学
 重新计算足端世界坐标，并输出 `root_*`、`joint_*`、`foot_pos_w`、`fps`、
-`joint_names`、`foot_site_names` 字段。AMP 训练时
-`Go2-Velocity-AMP` 通过 `GO2_AMP_REFERENCE_PATH` 读取整个目录。
+`joint_names`、`foot_site_names` 字段。新录制的数据先存放在本地，使用
+`uv run python tools/validate_go2_amp_dataset.py logs/amp/go2_converted --allow-partial`
+校验。确认要更新默认训练集后，再将对应片段放入包内参考目录。
 
 生成前先用可视化检查片段（`--robot go2` 使用 Go2 模型做正运动学）：
 
 ```bash
 uv run --no-sync python -m go1_tasks.visualize_amp_reference \
-  logs/amp/go2_reference/trot/trot_ly_0p60_01.npz --robot go2 \
+  src/go2_tasks/assets/go2_reference/trot/trot_ly_0p60_01.npz --robot go2 \
   --output logs/amp/reference_previews/go2/trot_0p60.gif
 ```
 
-当前 17 段片段的预览已生成在 `logs/amp/reference_previews/go2/`。Trot 与
+预览写入本地 `logs/amp/reference_previews/go2/`。Trot 与
 Flying Trot 的对角足同相、相邻足反相；Pace 是同侧足同相；Walk 是四拍
 支撑；左右转向的偏航速度符号相反。
 
@@ -109,8 +110,7 @@ Flying Trot 的对角足同相、相邻足反相；Pace 是同侧足同相；Wal
 世界/机体系速度变换、逐帧足端正运动学以及类别分布：
 
 ```bash
-MPLCONFIGDIR=/tmp/mplcache .venv/bin/python \
-  tools/validate_go2_amp_dataset.py logs/amp/go2_reference
+uv run python tools/validate_go2_amp_dataset.py
 ```
 
 Go2 平地 AMP 使用与 MoB 一致的正常速度范围。Rough AMP 和论文式教师最终也

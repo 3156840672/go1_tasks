@@ -8,6 +8,7 @@ from unittest import mock
 
 import mujoco
 import numpy as np
+import torch
 
 from quadruped_sim.policies.actor import StandardActor
 from quadruped_sim.robots.go2 import Go2Simulator
@@ -120,6 +121,77 @@ class ViewerLoopTests(unittest.TestCase):
     assert callback is not None
     callback(glfw.KEY_W)
     self.assertAlmostEqual(float(command.values[0]), 0.4, places=6)
+
+  def test_viewer_reset_restores_exported_spawn_and_policy_state(self):
+    class MemoryPolicy:
+      obs_dim = 45
+
+      def __init__(self):
+        self.resets = 0
+
+      def reset(self):
+        self.resets += 1
+
+      def __call__(self, obs):
+        return torch.zeros((obs.shape[0], 12))
+
+    sim = Go2Simulator(terrain="go2_rough", terrain_type="all", terrain_level=6)
+    policy = MemoryPolicy()
+    sim.policy = policy
+    sim.set_active(True)
+    command = KeyboardCommand((0.0, 0.0, 0.0), (1.0, 0.6, 1.0))
+
+    class ResettingViewer(_FakeViewer):
+      def sync(self):
+        super().sync()
+        if self.rendered == 6:
+          # MuJoCo's Reset button resets MjData, not the runner's spawn or
+          # the policy's observation history.
+          mujoco.mj_resetData(sim.model, sim.data)
+
+    with mock.patch(
+      "mujoco.viewer.launch_passive", return_value=ResettingViewer(frames=10)
+    ):
+      run_viewer(sim, command=command, joystick_path="")
+
+    self.assertEqual(policy.resets, 1)
+    self.assertTrue(sim.active)
+    self.assertAlmostEqual(sim.data.qpos[0], sim.spawn[0], places=2)
+    self.assertAlmostEqual(sim.data.qpos[1], sim.spawn[1], places=2)
+    self.assertGreater(sim.data.qpos[2], sim.spawn[2])
+
+  def test_gamepad_x_resets_once_at_the_exported_spawn(self):
+    sim = Go2Simulator(terrain="go2_rough", terrain_type="all", terrain_level=6)
+    sim.data.qpos[0] += 2.0
+    mujoco.mj_forward(sim.model, sim.data)
+
+    class FakeJoystick:
+      hat_pressed = set()
+
+      def __init__(self, _path, reset_button=None, debug=False):
+        self.polls = 0
+
+      def poll(self):
+        self.polls += 1
+        return {2} if self.polls == 6 else set()
+
+      def command(self, _scale):
+        return None
+
+      def close(self):
+        pass
+
+    with mock.patch("quadruped_sim.viewer.Joystick", FakeJoystick), mock.patch(
+      "mujoco.viewer.launch_passive", return_value=_FakeViewer(frames=10)
+    ), mock.patch.object(sim, "reset", wraps=sim.reset) as reset:
+      run_viewer(
+        sim,
+        command=KeyboardCommand((0.0, 0.0, 0.0), (1.0, 0.6, 1.0)),
+        joystick_path="/dev/input/js0",
+      )
+
+    self.assertEqual(reset.call_count, 1)
+    self.assertAlmostEqual(sim.data.qpos[0], sim.spawn[0], places=2)
 
 
 class ChaseAzimuthTests(unittest.TestCase):

@@ -10,7 +10,7 @@
 | 项 | 值 |
 | --- | --- |
 | 任务 ID | `Go2-Velocity-CTS` |
-| 环境配置 | `src/go2_tasks/env_cfgs.py::unitree_go2_cts_env_cfg` |
+| 环境配置 | `src/go2_tasks/env_cfgs/base.py::unitree_go2_cts_env_cfg` |
 | Runner | `VelocityOnPolicyRunner` + `go1_tasks.cts.CTSPPO`，actor 为 `CTSActor` |
 | 检查点目录 | `logs/rsl_rl/go2_cts/<run>/`，仓库里有 `2026-10-31_10-43-13`（只保留 `model_9999.pt` 与同名 `.onnx`） |
 
@@ -95,7 +95,7 @@ uv run python sim2sim/go2_sim.py \
 
 同一策略也可以直接把 `model_9999.pt` 传给 `--cts`（省掉 onnx 依赖）。
 
-`sim2sim/README.md` 记录的实测（400 步，取后半段均值）：
+本任务的 sim2sim 实测（400 步，取后半段均值）：
 
 | 地形 | 指令 | 实测 |
 | --- | --- | --- |
@@ -121,4 +121,4 @@ uv run python sim2sim/go2_sim.py \
 
 - [CTS 任务说明](../cts.md)、[Go2 训练与部署约定](../go2.md)
 - [Go2 HIM 文档（同地形上的历史编码对照）](../go2_him.md)
-- sim2sim CTS 入口与实测表：[`sim2sim/README.md`](../../sim2sim/README.md)
+- sim2sim CTS 入口与通用地形参数：[`sim2sim/README.md`](../../sim2sim/README.md)
