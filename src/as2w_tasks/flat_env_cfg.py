@@ -16,6 +16,7 @@ from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 from mjlab.terrains import TerrainEntityCfg
 from go1_tasks.rl_cfg import unitree_go1_ppo_runner_cfg
 from go2_tasks.paper_curriculum import terrain_levels_from_tracking
+from go1_tasks.rough_defaults import COMMAND_RESAMPLING_S, configure_rough_terrain
 from go2_tasks.terrains import CurriculumRandomRoughTerrainCfg, add_blind_rough_terrains
 from .actions import (
   JointPositionDelayedLowPassActionCfg, JointVelocityDelayedLowPassActionCfg,
@@ -369,7 +370,9 @@ def make_env(play=False, *, rough=False, legacy_rough=False):
         "randomize_terrain": EventTermCfg(func=mdp.randomize_terrain, mode="reset"),
         **cfg.events,
       }
-    terrain.max_init_terrain_level = None if play else 0
+    if play:
+      terrain.max_init_terrain_level = None
+    configure_rough_terrain(terrain, play=play)
     terrain_scan.frame = ObjRef(type="body", name="base_link", entity="robot")
     cfg.scene.sensors += (terrain_scan,)
     cfg.observations["critic"].terms["height_scan"] = ObservationTermCfg(
@@ -401,7 +404,7 @@ def make_env(play=False, *, rough=False, legacy_rough=False):
   cfg.commands["twist"] = As2wVelocityCommandCfg(
     entity_name="robot",
     debug_vis=play,
-    resampling_time_range=(10., 10.) if rough else (3., 8.),
+    resampling_time_range=COMMAND_RESAMPLING_S if rough else (3., 8.),
     rel_standing_envs=0.02 if rough else 0.1,
     rel_forward_envs=0.0 if rough else 0.2,
     rel_heading_envs=0.,

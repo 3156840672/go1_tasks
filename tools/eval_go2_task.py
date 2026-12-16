@@ -26,9 +26,10 @@ def pin_terrain_level(env_cfg, level: int, num_levels: int) -> None:
   generator = terrain.terrain_generator
   if not 0 <= level < num_levels:
     raise ValueError(f"--terrain-level must be in 0..{num_levels - 1}")
-  midpoint = (level + 0.5) / num_levels
+  low, high = generator.difficulty_range
+  difficulty = low + (high - low) * level / max(num_levels - 1, 1)
   generator.num_rows = 1
-  generator.difficulty_range = (midpoint, midpoint)
+  generator.difficulty_range = (difficulty, difficulty)
   generator.curriculum = True
   terrain.max_init_terrain_level = 0
   env_cfg.events.pop("randomize_terrain", None)

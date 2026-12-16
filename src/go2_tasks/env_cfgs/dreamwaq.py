@@ -11,7 +11,7 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from ..dreamwaq import HISTORY_STEPS as DREAMWAQ_HISTORY_STEPS
-from .base import unitree_go2_rough_env_cfg
+from .base import _go2_blind_rough_base
 
 
 def _foot_sliding_friction(
@@ -36,7 +36,7 @@ def unitree_go2_dreamwaq_env_cfg(
   play: bool = False, *, critic_foot_obs: bool = False
 ) -> ManagerBasedRlEnvCfg:
   """Go2 Rough physics and rewards with the DreamWaQ observation contract."""
-  cfg = unitree_go2_rough_env_cfg(play=play)
+  cfg = _go2_blind_rough_base(play=play)
   actor = cfg.observations["actor"]
   actor.history_length = DREAMWAQ_HISTORY_STEPS
   source = cfg.observations["critic"].terms

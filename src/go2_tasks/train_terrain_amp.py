@@ -21,10 +21,6 @@ def training_config(iterations=8000, num_envs=1024, seed=42, run_name="terrain-c
   cfg.agent.upload_model = False
   cfg.agent.save_interval = 250
   command = cfg.env.commands["twist"]
-  # Resampling every 4-8 s makes even accurate tracking reverse direction
-  # before the robot exits an 8 m tile. Allow the curriculum a full episode
-  # to observe sustained progress, with a stable target heading.
-  command.resampling_time_range = (20., 20.)
   command.heading_command = True
   command.rel_heading_envs = 1.
   command.ranges.heading = (-3.141592653589793, 3.141592653589793)

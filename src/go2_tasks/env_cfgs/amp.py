@@ -14,8 +14,8 @@ from go1_tasks.env_cfgs import unitree_go1_amp_env_cfg
 from ..terrains import CurriculumRandomRoughTerrainCfg
 from .base import (
   _apply_go2_profile,
+  _go2_blind_rough_base,
   unitree_go2_flat_env_cfg,
-  unitree_go2_rough_env_cfg,
 )
 
 # Every OCS2 gait category lives below this directory; the AMP reader walks it
@@ -58,7 +58,7 @@ def unitree_go2_rough_amp_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   """Create blind single-stage Go2 AMP on curriculum rough terrain."""
   # The rough task already makes the actor blind; the critic keeps the 187-D
   # terrain scan for asymmetric PPO rather than a teacher policy.
-  cfg = unitree_go2_rough_env_cfg(play=play)
+  cfg = _go2_blind_rough_base(play=play)
   generator = cfg.scene.terrain.terrain_generator
   assert generator is not None
   noise = generator.sub_terrains["random_rough"]
@@ -66,12 +66,11 @@ def unitree_go2_rough_amp_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     **{field.name: getattr(noise, field.name) for field in fields(noise)}
   )
   cfg.scene.num_envs = 1 if play else 1024
-  if not play:
-    assert cfg.scene.terrain is not None
-    cfg.scene.terrain.max_init_terrain_level = 0
 
   flat_amp = unitree_go2_amp_env_cfg(play=play)
-  cfg.commands["twist"] = deepcopy(flat_amp.commands["twist"])
+  amp_twist = deepcopy(flat_amp.commands["twist"])
+  amp_twist.resampling_time_range = cfg.commands["twist"].resampling_time_range
+  cfg.commands["twist"] = amp_twist
   if play:
     cfg.curriculum.pop("command_vel", None)
   else:

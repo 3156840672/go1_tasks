@@ -25,7 +25,7 @@ Go1 的崎岖地形速度跟踪基线：本体观测外加机身自带 raycast �
 | 动作 | 12 维关节位置偏移；`GO1_ACTION_SCALE`：hip/thigh 0.3728、calf 0.2485 |
 | 控制频率 | 50 Hz（物理步长 0.005 s，decimation 4） |
 | episode | 训练 20 s；play 模式 1e9 s |
-| 指令范围 | lin_vel_x/y ±1.0 m/s、ang_vel_z ±0.5 rad/s、heading ±π；重采样 3–8 s；10% 站立、30% 按朝向、20% 仅前进 |
+| 指令范围 | lin_vel_x/y ±1.0 m/s、ang_vel_z ±0.5 rad/s、heading ±π；重采样 6–10 s；10% 站立、30% 按朝向、20% 仅前进 |
 
 ## 训练
 
@@ -48,14 +48,14 @@ uv run go1-train Go1-Velocity-Rough \
 | save_interval | 50 |
 | 接触预算 | `nconmax=35`、`njmax=1500`、`contact_sensor_maxmatch=500`、`ccd_iterations=500` |
 
-地形生成器（8 m × 8 m 块，10 行 × 20 列，`curriculum=True`，初始等级上限 5）：
+地形生成器（8 m × 8 m 块，10 行 × 7 列，`curriculum=True`，初始等级上限 1）：
 
 | 子地形 | 比例 | 说明 |
 | --- | --- | --- |
 | flat | 0.20 | 平地块 |
-| pyramid_stairs | 0.20 | 上金字塔楼梯，踏步高 0–0.10 m |
+| pyramid_stairs | 0.20 | 上金字塔楼梯，踏步高 0–0.18 m |
 | pyramid_stairs_inv | 0.20 | 下金字塔楼梯，同上 |
-| hf_pyramid_slope | 0.10 | 上坡，slope 0–1.0 |
+| hf_pyramid_slope | 0.10 | 上坡，坡度比 0–0.5 |
 | hf_pyramid_slope_inv | 0.10 | 下坡，同上 |
 | random_rough | 0.10 | 随机高度场 |
 | wave_terrain | 0.10 | 波浪地形 |

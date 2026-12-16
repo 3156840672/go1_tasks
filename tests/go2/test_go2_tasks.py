@@ -101,7 +101,7 @@ def test_go2_task_family_registered() -> None:
       assert "height_scan" in cfg.observations["critic"].terms
       assert cfg.scene.terrain is not None
       assert cfg.scene.terrain.terrain_generator is not None
-      assert cfg.scene.terrain.max_init_terrain_level == 0
+      assert cfg.scene.terrain.max_init_terrain_level == 1
       assert "terrain_levels" in cfg.curriculum
       # The registered paper teacher is the baseline variant. The wide,
       # heading-controlled variant is available through its config function.
@@ -129,6 +129,46 @@ def test_go2_rough_actor_is_blind() -> None:
   critic = cfg.observations["critic"].terms
   assert "base_lin_vel" in critic
   assert "height_scan" in critic
+
+
+def test_go2_velocity_normalization_scope() -> None:
+  for key, task in TASK_IDS.items():
+    agent = load_rl_cfg(task)
+    expected = key in ("rough", "flat")
+    assert agent.actor.obs_normalization == expected
+    assert agent.critic.obs_normalization == expected
+    if expected:
+      for play in (False, True):
+        cfg = load_env_cfg(task, play=play)
+        for group in ("actor", "critic"):
+          terms = cfg.observations[group].terms
+          assert terms["base_ang_vel"].scale is None
+          assert terms["joint_vel"].scale is None
+        if key == "rough":
+          assert cfg.observations["critic"].terms["height_scan"].scale == 0.2
+
+
+def test_go2_normalizer_restores_mode_on_checkpoint_switch() -> None:
+  from tensordict import TensorDict
+
+  from go2_tasks.velocity_model import Go2VelocityModel
+
+  obs = TensorDict({"actor": torch.randn(8, 45)}, batch_size=[8])
+  args = (obs, {"actor": ["actor"]}, "actor", 12)
+  model = Go2VelocityModel(*args, obs_normalization=True)
+  with torch.inference_mode():
+    model.update_normalization(obs)
+  model.load_state_dict(model.state_dict())
+  model.eval()
+  state = {key: value.clone() for key, value in model.state_dict().items()}
+  output = model(obs)
+  legacy = Go2VelocityModel(*args, obs_normalization=False)
+  model.load_state_dict(legacy.state_dict())
+  assert not model.obs_normalization
+  torch.testing.assert_close(model(obs), legacy(obs))
+  model.load_state_dict(state)
+  assert model.obs_normalization and not model.obs_normalizer.training
+  torch.testing.assert_close(model(obs), output)
 
 
 def test_go2_randomization_skips_massless_feet() -> None:

@@ -4,6 +4,7 @@ import mujoco
 import numpy as np
 import pytest
 
+from mjlab.scene import Scene
 from mjlab.tasks.registry import load_env_cfg
 from mjlab.terrains.config import ROUGH_TERRAINS_CFG
 
@@ -33,6 +34,19 @@ HEIGHT_FIELDS = (
   "step_height_range",
   "height_range",
 )
+
+
+def test_rough_play_contact_capacity_before_first_reset():
+  cfg = load_env_cfg("Go2-Velocity-Rough", play=True)
+  cfg.scene.num_envs = 1
+  cfg.scene.terrain.terrain_generator.seed = 3
+  scene = Scene(cfg.scene, device="cpu")
+  model = scene.spec.compile()
+  cfg.sim.mujoco.apply(model)
+  data = mujoco.MjData(model)
+  mujoco.mj_forward(model, data)
+  assert cfg.sim.nconmax >= max(63, data.ncon)
+  assert load_env_cfg("Go2-Velocity-Rough").sim.nconmax == 35
 
 
 def test_rough_terrain_mix_covers_every_column():
@@ -74,7 +88,7 @@ def test_eval_level_keeps_every_column_at_the_requested_difficulty():
   generator = cfg.scene.terrain.terrain_generator
   assert generator.curriculum
   assert generator.num_rows == 1
-  assert generator.difficulty_range == (0.95, 0.95)
+  assert generator.difficulty_range == (1.0, 1.0)
   assert cfg.scene.terrain.max_init_terrain_level == 0
   assert set(generator.sub_terrains) == set(BLIND_ROUGH_PROPORTIONS)
   assert "randomize_terrain" not in cfg.events

@@ -34,7 +34,7 @@ def test_fresh_terrain_training_keeps_deployment_and_standing_contract():
   assert not cfg.agent.resume
   assert cfg.agent.max_iterations == 8000
   command = cfg.env.commands["twist"]
-  assert command.resampling_time_range == (20., 20.)
+  assert command.resampling_time_range == (6., 10.)
   assert command.heading_command and command.rel_heading_envs == 1.
   assert command.rel_standing_envs == .05
   assert cfg.agent.algorithm.zero_command_amp_threshold == 0.

@@ -414,7 +414,7 @@ def test_rough_task_keeps_flat_policy_interface():
   )
 
   twist = rough.commands["twist"]
-  assert twist.resampling_time_range == (10.0, 10.0)
+  assert twist.resampling_time_range == (6.0, 10.0)
   assert not twist.heading_command and twist.rel_heading_envs == 0.0
   assert twist.rel_standing_envs == 0.10
   assert twist.rel_forward_envs == 0.0
@@ -566,7 +566,7 @@ def test_as2w_him_task_layout():
   assert cfg.actions["legs"].clip is None
   assert cfg.actions["wheels"].clip is None
   assert not cfg.commands["twist"].heading_command
-  assert cfg.commands["twist"].resampling_time_range == (10.0, 10.0)
+  assert cfg.commands["twist"].resampling_time_range == (6.0, 10.0)
   assert cfg.scene.terrain.max_init_terrain_level == 1
   assert len(cfg.scene.terrain.terrain_generator.sub_terrains) == 14
   assert "fell_over" in cfg.terminations

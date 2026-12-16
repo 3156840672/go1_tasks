@@ -15,7 +15,7 @@ from go1_tasks.cts import linear_velocity_error_l2, track_yaw_velocity
 
 from ..him import HISTORY_STEPS
 from ..him_commands import HimVelocityCommandCfg
-from .base import unitree_go2_rough_env_cfg
+from .base import _go2_blind_rough_base
 
 # HIMLoco 的策略输入：3 命令 + 3 角速度 + 3 投影重力 + 12 关节角 + 12 关节速度
 # + 12 上一动作。顺序必须与部署端 him_actor_observation() 一致。
@@ -41,7 +41,7 @@ def unitree_go2_him_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   paper's 3-D disturbance block carries the simulated base linear
   acceleration, which reacts to pushes, impacts and terrain variation.
   """
-  cfg = unitree_go2_rough_env_cfg(play=play)
+  cfg = _go2_blind_rough_base(play=play)
   cfg.scene.num_envs = 1 if play else 1024
 
   if not play:

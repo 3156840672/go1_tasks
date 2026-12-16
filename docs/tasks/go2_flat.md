@@ -11,7 +11,7 @@
 | 任务 ID | `Go2-Velocity-Flat` |
 | 环境配置 | `src/go2_tasks/env_cfgs/base.py::unitree_go2_flat_env_cfg` |
 | Runner | `VelocityOnPolicyRunner`（`mjlab.tasks.velocity.rl`，PPO） |
-| 检查点目录 | `logs/rsl_rl/go2_flat/<run>/`（仓库里没有该目录） |
+| 检查点目录 | `logs/rsl_rl/go2_flat/<run>/` |
 
 ## 观测与动作
 
@@ -40,6 +40,11 @@ actor 的传感器与关节项都带均匀噪声（训练时），`actions`/`com
 
 ## 训练
 
+新训练的 Actor 和 Critic 分别按观测维度累计均值与标准差，输入网络前计算
+`(x - mean) / (std + 0.01)`。Play 和 Sim2Sim 的 `--policy` 使用检查点中的统计量。
+导出的 ONNX 已包含自动归一化，外部不要重复计算。旧检查点续训会保留原来的
+预处理方式，要启用自动归一化请从头训练。
+
 注册的默认 `num_envs` 是 1，训练必须显式指定。
 
 ```bash
@@ -50,7 +55,7 @@ uv run go2-train Go2-Velocity-Flat \
 
 | 超参 | 值 |
 | --- | --- |
-| 网络 | actor/critic 均 512-256-128，ELU，不做观测归一化 |
+| 网络 | actor/critic 均 512-256-128，ELU，分开进行自动观测归一化 |
 | 动作分布 | 高斯，标量 std，初值 1.0 |
 | lr | 1e-3，`adaptive`，`desired_kl=0.01` |
 | PPO | 5 epochs、4 mini-batches、clip 0.2、entropy 0.01、γ 0.99、λ 0.95、grad-norm 1.0 |

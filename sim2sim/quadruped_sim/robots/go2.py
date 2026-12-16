@@ -292,11 +292,12 @@ class Go2Simulator:
     # Flat uses privileged base linear velocity in its 48-D actor observation.
     # AMP and the blind Rough/CTS actors omit it and keep the same 45-D order.
     obs_dim = getattr(self.policy, "obs_dim", OBS_DIM)
+    scales = getattr(self.policy, "observation_scales", {})
     components = (
-      ang,
+      ang * scales.get("base_ang_vel", 1.0),
       gravity,
       self.data.qpos[self.qadr] - DEFAULT,
-      self.data.qvel[self.vadr],
+      self.data.qvel[self.vadr] * scales.get("joint_vel", 1.0),
       self.last_action,
       self.command,
     )

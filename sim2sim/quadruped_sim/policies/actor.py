@@ -13,12 +13,31 @@ ACTION_DIM = 12
 OBS_DIM = 48
 
 
+# RSL-RL EmpiricalNormalization uses std + eps at inference time.
+NORMALIZER_EPS = 0.01
+
+
+class FrozenObservationNormalizer(nn.Module):
+  def __init__(self, state: dict[str, torch.Tensor], obs_dim: int) -> None:
+    super().__init__()
+    for key in ("_mean", "_std"):
+      value = state.get("obs_normalizer." + key)
+      if value is None or value.shape != (1, obs_dim):
+        raise ValueError(f"Missing or invalid observation normalizer {key}")
+      self.register_buffer(key, value)
+
+  def forward(self, obs: torch.Tensor) -> torch.Tensor:
+    return (obs - self._mean) / (self._std + NORMALIZER_EPS)
+
+
 class StandardActor(nn.Module):
   """Proprioceptive MLP actor, sized from the checkpoint at load time."""
 
   def __init__(self, hidden_dims: tuple[int, ...], obs_dim: int = OBS_DIM) -> None:
     super().__init__()
     self.obs_dim = obs_dim
+    self.obs_normalizer: nn.Module = nn.Identity()
+    self.observation_scales: dict[str, float] = {}
     dims = (obs_dim, *hidden_dims, ACTION_DIM)
     layers: list[nn.Module] = []
     for index, (input_dim, output_dim) in enumerate(zip(dims, dims[1:])):
@@ -28,7 +47,7 @@ class StandardActor(nn.Module):
     self.mlp = nn.Sequential(*layers)
 
   def forward(self, obs: torch.Tensor) -> torch.Tensor:
-    return self.mlp(obs)
+    return self.mlp(self.obs_normalizer(obs))
 
 
 def linear_dims(
@@ -47,7 +66,7 @@ def linear_dims(
 def load_standard_policy(
   checkpoint_path: Path, supported_obs_dims: tuple[int, ...] = (OBS_DIM,)
 ) -> StandardActor:
-  """Load an ``mlp.``-only actor and check its interface dimensions."""
+  """Load a feed-forward actor with optional normalization and check its interface dimensions."""
   checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
   state = checkpoint["actor_state_dict"]
   weight_keys = sorted(
@@ -74,7 +93,11 @@ def load_standard_policy(
     raise ValueError(f"Policy outputs {output_dim} actions, expected {ACTION_DIM}")
   hidden_dims = tuple(state[key].shape[0] for key in weight_keys[:-1])
   actor = StandardActor(hidden_dims, obs_dim=input_dim)
+  scales = (checkpoint.get("infos") or {}).get("go2_rough_scales", {})
+  actor.observation_scales = scales.get("actor", {})
   actor.load_state_dict(
     {key: value for key, value in state.items() if key.startswith("mlp.")}
   )
+  if any(key.startswith("obs_normalizer.") for key in state):
+    actor.obs_normalizer = FrozenObservationNormalizer(state, input_dim)
   return actor.eval()

@@ -15,6 +15,7 @@ from go1_tasks.env_cfgs import (
   unitree_go1_rough_env_cfg,
 )
 
+from .. import rough_tracking
 from ..robots.go2 import (
   BASE_BODY_NAME,
   BASE_GEOM_NAMES,
@@ -129,7 +130,7 @@ def _apply_go2_profile(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
   return cfg
 
 
-def unitree_go2_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+def _go2_blind_rough_base(play: bool = False) -> ManagerBasedRlEnvCfg:
   """Create the blind Unitree Go2 rough-terrain velocity task.
 
   The deployable actor sees the 45-D proprioceptive vector only: no base linear
@@ -145,6 +146,36 @@ def unitree_go2_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   actor.terms.pop("base_lin_vel")
   actor.terms.pop("height_scan")
   actor.history_length = 1
+  return cfg
+
+
+def unitree_go2_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """Keep the base velocity rewards and customize Rough commands and Play."""
+  cfg = _go2_blind_rough_base(play=play)
+  cfg.rewards["track_linear_velocity"].weight = 4.0
+  cfg.rewards["track_angular_velocity"].weight = 3.0
+  twist = cfg.commands["twist"]
+  twist.ranges.ang_vel_z = (-1.0, 1.0)
+  if play:
+    # Warp copies the initial contacts before the first terrain reset. The
+    # random center tile can intersect the default pose (60 contacts at seed 3).
+    cfg.sim.nconmax = 128
+  else:
+    # Only change the training distribution. Play keeps direct GUI overrides.
+    cfg.commands["twist"] = rough_tracking.RoughCommandCfg(
+      entity_name="robot",
+      ranges=twist.ranges,
+      resampling_time_range=twist.resampling_time_range,
+      rel_standing_envs=0.05,
+      rel_forward_envs=0.15,
+      heading_command=True,
+      rel_heading_envs=twist.rel_heading_envs,
+      heading_control_stiffness=twist.heading_control_stiffness,
+      debug_vis=twist.debug_vis,
+    )
+    for stage in cfg.curriculum["command_vel"].params["velocity_stages"]:
+      stage.pop("ang_vel_z", None)
+
   return cfg
 
 

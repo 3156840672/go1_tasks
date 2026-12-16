@@ -95,7 +95,8 @@ def configure_him_baseline(cfg, *, play=False):
   cfg.events["base_com"].params["ranges"] = {axis: (-0.05, 0.05) for axis in range(3)}
   cfg.events["wheel_friction"].params["ranges"] = (0.3, 1.0)
   cfg.commands["twist"] = RoughVelocityCommandCfg(
-    entity_name="robot", debug_vis=play, resampling_time_range=(10., 10.),
+    entity_name="robot", debug_vis=play,
+    resampling_time_range=cfg.commands["twist"].resampling_time_range,
     rel_standing_envs=0.10, rel_heading_envs=0.0, rel_forward_envs=0.0,
     rel_lateral_envs=0.25, rel_longitudinal_envs=0.25,
     rel_turning_envs=0.15, minimum_motion_command=0.12,
@@ -105,7 +106,6 @@ def configure_him_baseline(cfg, *, play=False):
     ),
   )
   terrain = cfg.scene.terrain
-  terrain.max_init_terrain_level = None if play else 1
   enable_noise_curriculum(terrain)
   if not play:
     cfg.curriculum["terrain_levels"].params.update(

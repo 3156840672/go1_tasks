@@ -17,6 +17,7 @@ from mjlab.utils.noise import UniformNoiseCfg as Unoise
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 from mjlab.terrains import TerrainEntityCfg
 from mjlab.terrains.config import ROUGH_TERRAINS_CFG
+from go1_tasks.rough_defaults import COMMAND_RESAMPLING_S, configure_rough_terrain
 from go2_tasks.terrains import CurriculumRandomRoughTerrainCfg, add_blind_rough_terrains
 from .commands import RobotLabVelocityCommandCfg
 from .robot import LEG_JOINTS, WHEELS, WHEEL_GEOMS, get_robot_cfg
@@ -83,11 +84,12 @@ def make_reference_env(play=False, *, legacy_clip=False):
   cfg.viewer.body_name = "base_link"
   cfg.scene.terrain = TerrainEntityCfg(
     terrain_type="generator",
-    max_init_terrain_level=None if play else 5,
+    max_init_terrain_level=None,
     terrain_generator=replace(ROUGH_TERRAINS_CFG, curriculum=not play),
   )
   # Keep the project's original 14 blind-friendly terrain types.
   add_blind_rough_terrains(cfg)
+  configure_rough_terrain(cfg.scene.terrain, play=play)
   set_hfield_resolution(cfg)
   terrain_scan.frame = ObjRef(type="body", name="base_link", entity="robot")
 
@@ -282,7 +284,7 @@ def make_reference_env(play=False, *, legacy_clip=False):
   cfg.commands["twist"] = RobotLabVelocityCommandCfg(
     entity_name="robot",
     debug_vis=play,
-    resampling_time_range=(10.0, 10.0),
+    resampling_time_range=COMMAND_RESAMPLING_S,
     rel_standing_envs=0.02,
     rel_heading_envs=1.0,
     rel_forward_envs=0.0,

@@ -110,7 +110,6 @@ def unitree_go2_paper_amp_env_cfg(
       twist.heading_command = True
       twist.ranges.heading = (-math.pi, math.pi)
       twist.rel_heading_envs = 1.0
-      twist.resampling_time_range = (20.0, 20.0)
   return cfg
 
 

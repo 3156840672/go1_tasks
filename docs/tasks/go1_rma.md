@@ -28,7 +28,7 @@ RMA（Rapid Motor Adaptation）分两阶段：先训练一个能看到特权物�
 | 动作 | 12 维关节位置偏移；`GO1_ACTION_SCALE`：hip/thigh 0.3728、calf 0.2485；`Kp≈15.9/35.8`（rough 默认，未改） |
 | 控制频率 | 50 Hz（物理步长 0.005 s，decimation 4） |
 | episode | 20 s |
-| 指令范围 | 沿用 rough：lin_vel_x/y ±1.0 m/s、ang_vel_z ±0.5 rad/s、heading ±π；重采样 3–8 s，含地形与速度课程 |
+| 指令范围 | 沿用 rough：lin_vel_x/y ±1.0 m/s、ang_vel_z ±0.5 rad/s、heading ±π；重采样 6–10 s，含地形与速度课程 |
 
 教师训练时额外加两个 startup 事件：trunk 附加质量 0–2 kg、PD 增益 0.9–1.1 倍；这两个量
 正是特权向量里质量与增益的来源。

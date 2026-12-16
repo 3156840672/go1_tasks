@@ -17,10 +17,7 @@ from mjlab.terrains.config import (
   tilted_grid,
 )
 
-# Column share of every terrain in the Go2 rough curriculum.  The seven entries
-# inherited from mjlab's rough preset are re-weighted to make room for the
-# obstacle terrains; the total must stay at 1.0 because the generator allocates
-# ``num_cols`` terrain columns by proportion.
+# Spawn shares for the Go2 curriculum. Each type has one column.
 BLIND_ROUGH_PROPORTIONS: dict[str, float] = {
   "flat": 0.10,
   "pyramid_stairs": 0.10,
@@ -38,15 +35,8 @@ BLIND_ROUGH_PROPORTIONS: dict[str, float] = {
   "perlin_noise": 0.06,
 }
 
-# Difficulty maps a row linearly onto each parameter range
-# (``difficulty = (row + U[0,1)) / num_rows``), so the *upper* bound is the
-# hardest rung the curriculum can ever reach, not the starting difficulty.
-# Training worlds start at level 0-5 and ``terrain_levels_vel`` promotes a world
-# after it walks 4 m and demotes it when it covers less than half the commanded
-# distance, so a high ceiling costs nothing early and only the worlds that
-# already walk well ever see it.  A Go2 shank is ~0.22 m, so 0.14 m (~0.64 shank)
-# is the tallest feature a proprioception-only policy can clear from foot
-# contact alone; taller obstacles need a terrain scan to place a foot.
+# Extra obstacles retain their own height budget. Closed pyramid stairs
+# use the shared Rough range. Difficulty is row / (num_rows - 1).
 MAX_BLIND_OBSTACLE_HEIGHT = 0.14
 
 

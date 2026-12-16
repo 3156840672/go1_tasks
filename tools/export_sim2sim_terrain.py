@@ -182,17 +182,18 @@ def export_level(
 ) -> str:
   """Export every terrain column at one curriculum level, packed in a block.
 
-  Training draws a row's difficulty uniformly from ``[L/10, (L+1)/10)``; we pin
-  the generator to the row's midpoint so the map is representative of that
-  level.  The 14 patches are folded into a ``shape`` rectangle (2 x 7 by
-  default) so the scene stays compact instead of one 112 m strip.
+  Match the training generator’s endpoint-inclusive difficulty schedule.
+  The default 4 x 4 layout pads the 14 patches with two flat patches.
   """
   env_cfg = load_env_cfg(TASK)
   generator_cfg = copy.deepcopy(env_cfg.scene.terrain.terrain_generator)
   rows = generator_cfg.num_rows
-  midpoint = (level + 0.5) / rows
+  if not 0 <= level < rows:
+    raise ValueError(f"Invalid terrain level {level}")
+  low, high = generator_cfg.difficulty_range
+  difficulty = low + (high - low) * level / max(rows - 1, 1)
   generator_cfg.num_rows = 1
-  generator_cfg.difficulty_range = (midpoint, midpoint)
+  generator_cfg.difficulty_range = (difficulty, difficulty)
   columns = list(generator_cfg.sub_terrains)
   if shape is None:
     cols = math.ceil(math.sqrt(len(columns)))

@@ -266,6 +266,43 @@ class Go2SimTests(unittest.TestCase):
     np.testing.assert_allclose(sim.target, DEFAULT)
     self.assertFalse(sim.last_action.any())
 
+  def test_standard_checkpoint_normalization(self):
+    from quadruped_sim.policies.actor import load_standard_policy
+
+    for dim in (45, 48):
+      actor = StandardActor((32,), obs_dim=dim)
+      state = actor.state_dict()
+      mean = torch.randn(1, dim)
+      std = torch.rand(1, dim)
+      state["obs_normalizer._mean"] = mean
+      state["obs_normalizer._std"] = std
+      with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "policy.pt"
+        torch.save({"actor_state_dict": state}, path)
+        policy = load_standard_policy(path, (dim,))
+        obs = torch.randn(3, dim)
+        torch.testing.assert_close(policy(obs), actor((obs - mean) / (std + 0.01)))
+        del state["obs_normalizer._std"]
+        torch.save({"actor_state_dict": state}, path)
+        with self.assertRaises(ValueError):
+          load_standard_policy(path, (dim,))
+
+  def test_rough_checkpoint_scales_only_velocity_inputs(self):
+    actor = StandardActor((32,), obs_dim=AMP_OBS_DIM)
+    scales = {"actor": {"base_ang_vel": 0.25, "joint_vel": 0.05}}
+    with TemporaryDirectory() as tmp:
+      path = Path(tmp) / "model.pt"
+      for infos, gyro, joint in [({}, 4, 10), ({"go2_rough_scales": scales}, 1, 0.5)]:
+        torch.save({"actor_state_dict": actor.state_dict(), "infos": infos}, path)
+        sim = Go2Simulator(policy=path)
+        sim.data.sensor("imu_gyro").data[:] = 4
+        sim.data.qvel[sim.vadr] = 10
+        sim.command[:] = [0.4, 0.3, -0.2]
+        obs = sim.observation()
+        np.testing.assert_allclose(obs[:3], gyro)
+        np.testing.assert_allclose(obs[18:30], joint)
+        np.testing.assert_allclose(obs[-3:], sim.command)
+
   def test_amp_policy_observation_contract(self):
     sim = Go2Simulator(None)
     sim.policy = StandardActor((512, 256, 128), obs_dim=AMP_OBS_DIM).eval()

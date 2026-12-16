@@ -30,7 +30,7 @@ critic 用 259 维非对称观测，风格判别器与 PPO 同步训练。与 `G
 | 动作 | 12 | `q_des = q_default + scale · a`，scale = `[0.125, 0.25, 0.25]` |
 | 控制频率 | 50 Hz | 物理步 0.005 s，decimation 4 |
 | episode 长度 | 20 s | |
-| 指令范围 | 见下方课程表 | 4–8 s 重采样，训练 5% 严格零指令，无航向控制 |
+| 指令范围 | 见下方课程表 | 6–10 s 重采样，训练 5% 严格零指令，无航向控制 |
 
 奖励沿用平地 AMP 的稀疏任务项，再把 `upright`、`foot_slip` 换成相对地形高度的
 版本，并保留三个安全项：`track_linear_velocity` 2.0、`track_angular_velocity` 2.0
@@ -59,7 +59,7 @@ uv run go2-train Go2-Velocity-Rough-AMP \
 - **速度**：0 步 x ±0.3、y ±0.2 m/s、yaw ±0.55 rad/s；`3500×24` 步扩到 ±0.6、±0.4、
   ±0.75；`6000×24` 步到 ±1.0、±0.6、±1.0。起始范围按参考片段实测速度设定，
   让判别器不能只靠“速度快慢”分辨真假。
-- **地形**：14 种地形、10 行难度、初始等级固定 0；`random_rough` 换成
+- **地形**：14 种地形、10 行难度、初始等级 0–1；`random_rough` 换成
   `CurriculumRandomRoughTerrainCfg`（噪声幅度按难度从 12.5% 缩放到 100%），
   升降级仍用位移口径的 `terrain_levels_vel`。
 - **AMP**：参考动作 `src/go2_tasks/assets/go2_reference`（`GO2_AMP_REFERENCE_PATH`，17 段），

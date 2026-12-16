@@ -14,7 +14,7 @@ from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
-from mjlab.terrains import BoxPyramidStairsTerrainCfg, HfPyramidSlopedTerrainCfg
+from mjlab.terrains import BoxPyramidStairsTerrainCfg
 
 from ..cts import (
   feet_regulation,
@@ -33,9 +33,6 @@ def unitree_go1_cts_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.scene.num_envs = 1 if play else 1024
   # Rough-terrain contacts can exceed the base task's 35-contact allocation.
   cfg.sim.nconmax = 128
-  if not play:
-    assert cfg.scene.terrain is not None
-    cfg.scene.terrain.max_init_terrain_level = 0
   actor = cfg.observations["actor"]
   actor.terms.pop("base_lin_vel")
   actor.terms.pop("height_scan")
@@ -95,12 +92,7 @@ def unitree_go1_cts_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   for name in ("pyramid_stairs", "pyramid_stairs_inv"):
     stairs = terrain_generator.sub_terrains[name]
     assert isinstance(stairs, BoxPyramidStairsTerrainCfg)
-    stairs.step_height_range = (0.0, 0.08)
     stairs.step_width = 0.35
-  for name in ("hf_pyramid_slope", "hf_pyramid_slope_inv"):
-    slope = terrain_generator.sub_terrains[name]
-    assert isinstance(slope, HfPyramidSlopedTerrainCfg)
-    slope.slope_range = (0.0, 0.6)
   cfg.scene.terrain.terrain_generator = terrain_generator
   if not play:
     twist_cmd = cfg.commands["twist"]

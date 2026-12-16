@@ -23,9 +23,10 @@ from .env_cfgs import (
   unitree_go2_rough_env_cfg,
 )
 from .rl_cfg import unitree_go2_paper_amp_runner_cfg, unitree_go2_ppo_runner_cfg
+from .rough_runner import Go2RoughRunner
 
 _SPECS = {
-  "rough": (unitree_go2_rough_env_cfg, VelocityOnPolicyRunner),
+  "rough": (unitree_go2_rough_env_cfg, Go2RoughRunner),
   "flat": (unitree_go2_flat_env_cfg, VelocityOnPolicyRunner),
   "mob": (unitree_go2_mob_env_cfg, MobOnPolicyRunner),
   "amp": (unitree_go2_amp_env_cfg, VelocityOnPolicyRunner),

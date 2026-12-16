@@ -20,7 +20,11 @@ from .env_cfgs import GO2_AMP_REFERENCE_PATH, GO2_PAPER_AMP_REFERENCE_PATH
 def unitree_go2_ppo_runner_cfg(kind: str) -> RslRlBaseRunnerCfg:
   cfg = unitree_go1_ppo_runner_cfg()
   cfg.experiment_name = f"go2_{kind}"
-  if kind == "cts":
+  if kind in ("rough", "flat"):
+    for model in (cfg.actor, cfg.critic):
+      model.class_name = "go2_tasks.velocity_model.Go2VelocityModel"
+      model.obs_normalization = True
+  elif kind == "cts":
     cfg.save_interval = 100
     cfg.actor.class_name = "go1_tasks.cts.CTSActor"
     cfg.algorithm = CtsPpoAlgorithmCfg(**asdict(cfg.algorithm))

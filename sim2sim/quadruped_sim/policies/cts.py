@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .actor import ACTION_DIM
+from .actor import ACTION_DIM, NORMALIZER_EPS
 
 #: Blind CTS actor: the rough actor without base_lin_vel and height_scan.
 CTS_OBS_DIM = 45
@@ -40,8 +40,6 @@ CTS_HISTORY_LENGTH = 5
 CTS_TERM_DIMS = (3, 3, 12, 12, 12, 3)
 #: Width of the latent the encoders produce and the head consumes.
 CTS_LATENT_DIM = 32
-#: ``rsl_rl.modules.EmpiricalNormalization`` divides by ``std + eps``.
-NORMALIZER_EPS = 0.01
 
 
 def _dims(value_info) -> tuple[int, ...]:

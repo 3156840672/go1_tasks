@@ -25,8 +25,18 @@ from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
+from ..rough_defaults import COMMAND_RESAMPLING_S, configure_rough_terrain
 
-def unitree_go1_rough_env_cfg(
+
+def unitree_go1_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  cfg = _go1_velocity_base(play=play)
+  assert cfg.scene.terrain is not None
+  configure_rough_terrain(cfg.scene.terrain, play=play)
+  cfg.commands["twist"].resampling_time_range = COMMAND_RESAMPLING_S
+  return cfg
+
+
+def _go1_velocity_base(
   play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
   """Create Unitree Go1 rough terrain velocity configuration."""
@@ -258,7 +268,7 @@ def unitree_go1_rough_env_cfg(
 
 def unitree_go1_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   """Create Unitree Go1 flat terrain velocity configuration."""
-  cfg = unitree_go1_rough_env_cfg(play=play)
+  cfg = _go1_velocity_base(play=play)
 
   cfg.sim.njmax = 300
   cfg.sim.mujoco.ccd_iterations = 50

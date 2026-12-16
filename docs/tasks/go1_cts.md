@@ -24,7 +24,7 @@ critic 观测（高度扫描、足端接触力等特权信息）学出 32 维隐
 | 策略头 | 45 + 32 = 77 维输入；32 维隐变量 L2 归一化后与本体观测拼进 MLP |
 | 动作 | 12 维关节位置偏移；hip 0.125、thigh/calf 0.25；`Kp=20`、`Kd=0.5`；`delay_max_lag=4`（0–20 ms 延迟） |
 | 控制频率 / episode | 50 Hz（物理步长 0.005 s，decimation 4）；训练 20 s，play 模式 1e9 s |
-| 指令范围 | 机体系 lin_vel_x/y、ang_vel_z 随课程扩张（见下表），heading ±π；重采样 3–8 s，10% 站立 / 10% 按朝向 / 10% 仅前进 |
+| 指令范围 | 机体系 lin_vel_x/y、ang_vel_z 随课程扩张（见下表），heading ±π；重采样 6–10 s，10% 站立 / 10% 按朝向 / 10% 仅前进 |
 
 ## 训练
 
@@ -44,8 +44,8 @@ uv run go1-train Go1-Velocity-CTS \
 | PPO | lr 1e-3 adaptive（`desired_kl=0.01`）、gamma 0.99、lam 0.95、clip 0.2、entropy 0.01 |
 | 迭代 / 保存 | 10000 轮；每环境每轮 24 步；5 epochs、4 mini-batches；每 100 轮保存 |
 
-环境改动：`nconmax=128`（rough 的 35 会在地形上丢接触）、`max_init_terrain_level=0`、楼梯
-比例 55%（上/下各 27.5%）、坡度 ≤0.6、台阶高 0–0.08 m / 宽 0.35 m，终止条件加回 `fell_over`（70°）。
+环境改动：`nconmax=128`（rough 的 35 会在地形上丢接触）、`max_init_terrain_level=1`、楼梯
+比例 55%（上/下各 27.5%）、坡度比 ≤0.5、台阶高 0–0.18 m / 宽 0.35 m，终止条件加回 `fell_over`（70°）。
 
 奖励（权重）：track_linear_velocity 6.0、track_angular_velocity 3.0、track_yaw_velocity 2.0、
 upright 0.1、pose 1.0、dof_pos_limits -1.0、action_rate_l2 -0.1、action_acc_l2 -0.02、foot_slip -0.3、

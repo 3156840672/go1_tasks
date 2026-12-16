@@ -28,7 +28,7 @@
 | 动作 | 12 | `q_des = q_default + scale · a`，scale = `[0.125, 0.25, 0.25]`，`clip_actions=100` |
 | 控制频率 | 50 Hz | 物理步 0.005 s，decimation 4 |
 | episode 长度 | 20 s | |
-| 指令范围 | x ±1.0 → −1.5…2.0 → −2.0…3.0，y ±1.0，yaw ±0.5 rad/s | 3–8 s 重采样，10% 站立；另留 10% 环境做原地转向 `|yaw| ∈ [0.2, 0.5]` |
+| 指令范围 | x ±1.0 → −1.5…2.0 → −2.0…3.0，y ±1.0，yaw ±0.5 rad/s | 6–10 s 重采样，10% 站立；另留 10% 环境做原地转向 `|yaw| ∈ [0.2, 0.5]` |
 
 估计器的监督信号来自 critic 的固定切片：`critic[..., 45:48]` 是机身线速度真值，
 `cat(critic[..., 3:45], critic[..., 45:48])` 是 successor state。因此 45 维
@@ -57,7 +57,7 @@ uv run go2-train Go2-Velocity-HIM \
 `linear_velocity_error_l2` −1.0、`foot_clearance` −0.1、`foot_slip` −0.1、
 `soft_landing` −1e−5、三个碰撞项各 −0.1。
 
-课程：地形与 rough 相同（14 种、10 行、初始等级 0–5，`terrain_levels_vel` 按位移
+课程：地形与 rough 相同（14 种、10 行、初始等级 0–1，`terrain_levels_vel` 按位移
 升降级）；速度课程只有 x 在 `5000×24`、`10000×24` 步两级扩张，y 与 yaw 不变，
 所以偏航上限一直是 ±0.5 rad/s。检查点带 `him_contract_version=2`，加载器会拒绝
 没有该标记的旧检查点。

@@ -137,7 +137,7 @@ def test_cts_task_configuration() -> None:
   assert twist.rel_heading_envs == 0.1
   assert twist.rel_forward_envs == 0.1
   assert cfg.scene.terrain is not None
-  assert cfg.scene.terrain.max_init_terrain_level == 0
+  assert cfg.scene.terrain.max_init_terrain_level == 1
   terrain_generator = cfg.scene.terrain.terrain_generator
   assert terrain_generator is not None
   assert terrain_generator.sub_terrains["pyramid_stairs"].proportion == 0.275
@@ -148,9 +148,9 @@ def test_cts_task_configuration() -> None:
   assert isinstance(stairs, BoxPyramidStairsTerrainCfg)
   assert isinstance(stairs_inv, BoxPyramidStairsTerrainCfg)
   assert isinstance(slope, HfPyramidSlopedTerrainCfg)
-  assert stairs.step_height_range == (0.0, 0.08)
+  assert stairs.step_height_range == (0.0, 0.18)
   assert stairs_inv.step_width == 0.35
-  assert slope.slope_range == (0.0, 0.6)
+  assert slope.slope_range == (0.0, 0.5)
   assert sum(t.proportion for t in terrain_generator.sub_terrains.values()) == 1.0
   assert cfg.curriculum["command_vel"].params["velocity_stages"][0]["lin_vel_x"] == (
     -0.3,
@@ -183,7 +183,7 @@ def test_cts_task_configuration() -> None:
   )
   play_stairs = play.scene.terrain.terrain_generator.sub_terrains["pyramid_stairs"]
   assert isinstance(play_stairs, BoxPyramidStairsTerrainCfg)
-  assert play_stairs.step_height_range == (0.0, 0.08)
+  assert play_stairs.step_height_range == (0.0, 0.18)
   assert play.observations["cts_student"].terms["mask"].params["student_only"] is True
   rl_cfg = load_rl_cfg(TASK_IDS["cts"])
   assert isinstance(rl_cfg, RslRlOnPolicyRunnerCfg)
